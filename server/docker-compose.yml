@@ -1,0 +1,32 @@
+# Komodo stack for the Brr-zerker API (see docs/AUTH.md, "Deploying the API").
+# Cloudflare Tunnel public hostname -> http://brr-zerker-api:8787
+# Set AUTH0_DOMAIN, AUTH0_AUDIENCE, ALLOWED_ORIGINS (and optionally TUNNEL_NETWORK) in the stack's environment.
+services:
+  brr-zerker-api:
+    build: .
+    image: brr-zerker-api:latest
+    container_name: brr-zerker-api
+    restart: unless-stopped
+    environment:
+      AUTH0_DOMAIN: ${AUTH0_DOMAIN:?set AUTH0_DOMAIN}
+      AUTH0_AUDIENCE: ${AUTH0_AUDIENCE:?set AUTH0_AUDIENCE}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?set ALLOWED_ORIGINS}
+      DATABASE_PATH: /data/brr-zerker.db
+      PORT: "8787"
+    volumes:
+      - brr-zerker-data:/data
+    networks:
+      - tunnel
+    # No ports published: only cloudflared reaches it, over the shared Docker network.
+    # For a quick LAN test, uncomment:
+    # ports:
+    #   - "8787:8787"
+
+volumes:
+  brr-zerker-data:
+
+networks:
+  # The existing Docker network your cloudflared container is attached to
+  tunnel:
+    external: true
+    name: ${TUNNEL_NETWORK:-cloudflared}

@@ -23,7 +23,8 @@ Then open the URL Vite prints (usually http://localhost:5173).
 | `npm run dev`     | Start the dev server with hot reload  |
 | `npm run build`   | Type-check and build to `dist/`       |
 | `npm run preview` | Serve the production build locally    |
-| `npm test`        | Run the movement/physics tests        |
+| `npm test`        | Run the client tests (movement, physics, accounts) |
+| `cd server && npm test` | Run the accounts/coins API tests |
 
 ## Project layout
 
@@ -41,8 +42,11 @@ src/render/              Three.js views: arena, sky + snowfall, snowballs, playe
 src/net/                 Peer-to-peer session, wire protocol, smoothed remote players
 src/input/               Keyboard + pointer-locked mouse, or on-screen touch controls -> input frames
 src/ui/                  HTML HUD, player name/room/color
+src/account/             Optional login (Auth0) + coins: overlay panel, HUD counter, API client
+server/                  Accounts + coins API (Node, Hono, node:sqlite); own package.json and Dockerfile
 docs/SPEC.md             Game spec
 preview.html             Dev-only character turntable (http://localhost:5173/preview.html?view=front)
+docs/AUTH.md             Accounts setup: Auth0, env vars, running and deploying the API
 ```
 
 ## Multiplayer
@@ -53,6 +57,16 @@ everyone who opens it joins the same match (use **Copy invite link** on the star
 - Needs a secure context (https, or `localhost` while developing). Plain `http://` on a LAN IP won't connect.
 - Players behind strict NAT need a TURN relay: copy `.env.example` to `.env.local` and fill in `VITE_TURN_*`.
 - Two tabs on one machine work for testing (e.g. two Safari windows on `http://localhost:5173/#test`).
+
+## Accounts
+
+Login is optional: **Quick play** works without an account. Guests earn coins (+1 per snowball hit on another
+player) that stay in their browser. **Log in to save progress** (Auth0) stores coins in a small SQLite-backed API in
+`server/`, and the first login carries the guest coins over.
+
+To enable it, fill in `.env.local` from `.env.example` and run the API (`cd server && npm install && npm run dev`).
+Without those settings, the login button stays hidden. Setup, including the Auth0 dashboard steps and homelab
+deploy, is in [docs/AUTH.md](docs/AUTH.md).
 
 ## Controls
 
@@ -71,6 +85,7 @@ Crouch (tap to toggle, hold to slide) · ❚❚ pauses
 - TypeScript
 - Vite
 - Vitest
+- Auth0 (optional login) + a Node/Hono/SQLite coins API
 
 ## Ideas / roadmap
 

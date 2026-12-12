@@ -1,0 +1,96 @@
+/* Account panel in the click-to-play overlay. The overlay has pointer-events: none so clicks reach the canvas;
+   the panel opts back in so its buttons work without starting the game. */
+.account-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: -4px 0 20px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 15px;
+  pointer-events: auto;
+  cursor: default;
+}
+
+.account-panel[hidden] {
+  display: none;
+}
+
+/* Two ids: outranks the generic "#overlay button" and touch ".brr-touch #overlay button" styles */
+#overlay #account-panel button {
+  margin: 0;
+  font: inherit;
+  font-weight: 600;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: #fff;
+  color: #1d3346;
+  cursor: pointer;
+}
+
+#overlay #account-panel button:hover {
+  background: #e3f0fa;
+}
+
+#overlay #account-panel button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+#overlay #account-panel .account-link {
+  padding: 4px 10px;
+  background: transparent;
+  color: #fff;
+  font-weight: 500;
+  text-decoration: underline;
+}
+
+#overlay #account-panel .account-link:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.account-name {
+  padding-left: 8px;
+  font-weight: 600;
+}
+
+.account-note {
+  padding-right: 8px;
+  opacity: 0.85;
+}
+
+.account-dot {
+  opacity: 0.6;
+}
+
+/* Coin counter in the in-game HUD: bottom-left, mirroring the hit counter (#hits) at bottom-right */
+.account-coins {
+  position: absolute;
+  bottom: 46px;
+  left: 16px;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-coins[hidden] {
+  display: none;
+}
+
+.account-coins small {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.7;
+}
+
+/* Touch layout (src/input/touch.css): the move stick sits bottom-left, so stack coins under the hit counter */
+.brr-touch .account-coins {
+  top: calc(var(--safe-top, 0px) + 56px);
+  right: calc(var(--safe-right, 0px) + 16px);
+  bottom: auto;
+  left: auto;
+}

@@ -26,6 +26,13 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+        # Optional login + coins (docs/AUTH.md): repository variables, not secrets, since they ship in the public JS.
+        # Unset variables leave the login button hidden.
+        env:
+          VITE_AUTH0_DOMAIN: ${{ vars.VITE_AUTH0_DOMAIN }}
+          VITE_AUTH0_CLIENT_ID: ${{ vars.VITE_AUTH0_CLIENT_ID }}
+          VITE_AUTH0_AUDIENCE: ${{ vars.VITE_AUTH0_AUDIENCE }}
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
       # The hackathon deck ships with the game at /presentation/
       - run: cp -R presentation dist/presentation
       - uses: actions/configure-pages@v6

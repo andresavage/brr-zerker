@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import './style.css';
+import { account } from './account'; // [account] first: restores the #room hash after an Auth0 redirect
 import { iglooYard } from './content/maps/iglooYard';
 import type { InputDevice } from './input/device';
 import { KeyboardMouse } from './input/keyboardMouse';
@@ -49,6 +50,7 @@ const snowballs = new Snowballs(arena);
 const combat = new Combat();
 
 const hud = new Hud();
+account.init(); // [account] coin counter + optional login (hidden without VITE_AUTH0_* config)
 // Input device: on-screen touch controls on phones and tablets, keyboard + mouse everywhere else
 const input: InputDevice = isTouchDevice() ? new TouchControls(renderer.domElement) : new KeyboardMouse(renderer.domElement);
 input.yaw = player.yaw;
@@ -230,6 +232,7 @@ renderer.setAnimationLoop((time) => {
       const { x, y, z } = ball.velocity;
       session.sendHit({ target, direction: [x, y, z] });
       hud.hitConfirmed(++hits);
+      account.awardCoins(1, 'snowball-hit'); // [account] +1 coin per hit on another player
     });
     arena.step();
 

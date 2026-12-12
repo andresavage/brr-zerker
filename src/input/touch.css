@@ -25,8 +25,19 @@
 }
 
 /* Keep the HUD clear of the notch, the home indicator and the buttons */
-.brr-touch #feed {
+.brr-touch #health {
   top: calc(var(--safe-top) + 12px);
+  left: calc(var(--safe-left) + 16px);
+  bottom: auto;
+}
+
+.brr-touch #scoreboard {
+  top: calc(var(--safe-top) + 80px);
+  right: calc(var(--safe-right) + 16px);
+}
+
+.brr-touch #feed {
+  top: calc(var(--safe-top) + 36px);
   left: calc(var(--safe-left) + 16px);
 }
 
