@@ -2,6 +2,11 @@
 
 A browser snowball-fighting game built with [Three.js](https://threejs.org/).
 
+**Play:** https://lmartins18.github.io/brr-zerker/ (share the URL, including the `#room`, to play together) ·
+**Slides:** https://lmartins18.github.io/brr-zerker/presentation/
+
+Contributions welcome: fork the repo and open a pull request against `main`.
+
 ## Getting started
 
 ```bash
