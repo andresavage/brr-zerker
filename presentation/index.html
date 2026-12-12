@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brr-zerker · PVD Code &amp; Coffee Winter Hackathon 2026</title>
+<style>
+  /* ==========================================================
+     Brr-zerker deck · PVD Code & Coffee Winter Hackathon 2026
+     Fixed 1920x1080 stage, scaled to fit any screen.
+     Keys: → / space / PageDown next · ← / PageUp back · F fullscreen
+           N speaker notes · B blank screen · Home / End
+     URL:  #5 jumps to slide 5 · ?notes opens notes · ?still freezes snow
+     ========================================================== */
+
+  @font-face {
+    font-family: "Geist";
+    src: url("assets/fonts/Geist-Variable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+  }
+
+  :root {
+    /* PVD Code & Coffee brand (logo circles + site accents) */
+    --yellow: #fccb05;
+    --pvd-red: #eb5152;
+    --red: #ee372f;
+    --cyan: #00adcf;
+    --blue: #1e429b;
+    --green: #029347;
+    --lime: #6ebe45;
+    --purple: #ac4298;
+    --orange: #f26423;
+    --steel: #808183;
+    --brown: #996632;
+
+    /* Winter layer */
+    --night: #050b16;
+    --night-2: #0a1a31;
+    --snow: #f3f8fc;
+    --frost: #b4cbe0;
+    --ice: #8fe1f4;
+    --panel: rgba(16, 33, 58, 0.78);
+    --panel-2: rgba(22, 44, 76, 0.86);
+    --hair: rgba(150, 205, 240, 0.28);
+
+    --din: "DIN Alternate", "DINAlternate-Bold", "Bahnschrift", "DIN", "Arial Narrow", system-ui, sans-serif;
+    --sans: "Geist", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    overflow: hidden;
+    color: var(--snow);
+    font-family: var(--sans);
+    background:
+      radial-gradient(900px 520px at 78% 8%, rgba(0, 173, 207, 0.16), transparent 70%),
+      radial-gradient(1100px 600px at 12% 0%, rgba(30, 66, 155, 0.30), transparent 70%),
+      linear-gradient(180deg, var(--night-2) 0%, var(--night) 70%);
+    background-color: var(--night);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Snow canvas sits behind the stage; frost vignette sits on top of it */
+  #snow { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  .frost-edge {
+    position: fixed; inset: 0; pointer-events: none; z-index: 1;
+    background:
+      radial-gradient(ellipse at center, transparent 62%, rgba(170, 220, 250, 0.10) 88%, rgba(210, 240, 255, 0.20) 100%);
+  }
+
+  /* ---------- stage ---------- */
+  #stage {
+    position: absolute; left: 50%; top: 50%;
+    width: 1920px; height: 1080px;
+    transform-origin: center center;
+    z-index: 2;
+  }
+  .slide {
+    position: absolute; inset: 0;
+    padding: 84px 96px 120px;
+    opacity: 0; visibility: hidden;
+    transition: opacity 260ms ease, visibility 0s linear 260ms;
+  }
+  .slide.active { opacity: 1; visibility: visible; transition: opacity 260ms ease; }
+  .no-anim .slide { transition: none !important; }
+  .notes { display: none; } /* speaker notes live inside each slide, shown in the N panel */
+
+  /* ---------- shared type ---------- */
+  .din { font-family: var(--din); font-weight: 700; }
+  .kicker {
+    display: flex; align-items: center; gap: 20px;
+    font-family: var(--din); font-weight: 700;
+    font-size: 30px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--frost);
+    margin-bottom: 22px;
+  }
+  .dot {
+    width: 58px; height: 58px; border-radius: 50%;
+    display: inline-grid; place-items: center; flex: none;
+    background: var(--c, var(--cyan)); color: #fff;
+    font-family: var(--din); font-weight: 700; font-size: 32px; letter-spacing: 0;
+    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+  }
+  .dot.dark-text { color: #14161c; }
+  .dot .ico-s { width: 58%; height: 58%; display: block; }
+  .title {
+    font-family: var(--din); font-weight: 700;
+    font-size: 96px; line-height: 1.0; letter-spacing: -0.005em;
+    color: var(--snow);
+    margin-bottom: 26px;
+  }
+  .title .y { color: var(--yellow); }
+  .title .i { color: var(--ice); }
+  .lede { font-size: 36px; line-height: 1.38; color: var(--frost); max-width: 1500px; }
+  .lede b { color: var(--snow); font-weight: 600; }
+  .muted { color: var(--frost); }
+
+  .panel {
+    background: var(--panel);
+    border: 1.5px solid var(--hair);
+    border-radius: 22px;
+  }
+
+  /* ---------- footer: PVD brand + folio ---------- */
+  .footer {
+    position: absolute; left: 96px; right: 96px; bottom: 34px; height: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+    pointer-events: none;
+  }
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .brand img { height: 50px; width: auto; display: block; }
+  .brand span {
+    font-family: var(--din); font-weight: 700; font-size: 24px;
+    letter-spacing: 0.14em; text-transform: uppercase; color: var(--frost);
+  }
+  .folio { display: flex; align-items: center; gap: 12px; font-family: var(--din); font-weight: 700; font-size: 26px; color: var(--frost); }
+  .folio .dot { width: 50px; height: 50px; font-size: 26px; background: var(--yellow); color: #14161c; }
+
+  /* ---------- 1 · title ---------- */
+  .s-title { padding: 70px 96px 0; }
+  .s-title .lockup { display: flex; align-items: center; gap: 26px; }
+  .s-title .lockup .prov { font-family: var(--din); font-weight: 700; font-size: 52px; color: var(--yellow); letter-spacing: 0.01em; }
+  .s-title .lockup img { height: 96px; width: auto; display: block; }
+  .s-title .event {
+    margin-top: 18px;
+    font-family: var(--din); font-weight: 700; font-size: 34px; letter-spacing: 0.2em;
+    text-transform: uppercase; color: var(--ice);
+    display: flex; align-items: center; gap: 16px;
+  }
+  .s-title .event::before { content: ""; width: 44px; height: 3px; background: var(--ice); border-radius: 2px; }
+  .wordmark {
+    margin-top: 70px;
+    font-family: var(--din); font-weight: 700;
+    font-size: 218px; line-height: 0.9; letter-spacing: -0.01em;
+    color: var(--snow);
+    text-shadow: 0 6px 40px rgba(0, 173, 207, 0.25);
+    white-space: nowrap;
+  }
+  .wordmark .brr {
+    background: linear-gradient(180deg, #ffffff 0%, #bdefff 45%, #5fd3f0 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .s-title .tagline { margin-top: 34px; font-size: 46px; line-height: 1.25; color: var(--snow); max-width: 980px; }
+  .s-title .sub { margin-top: 18px; font-size: 30px; color: var(--frost); }
+  .s-title .presenter {
+    position: absolute; left: 96px; bottom: 150px;
+    display: flex; align-items: center; gap: 22px;
+  }
+  .s-title .presenter .name { font-family: var(--din); font-weight: 700; font-size: 44px; color: var(--snow); }
+  .s-title .presenter .meta { font-size: 28px; color: var(--frost); }
+  .s-title .hero-art { position: absolute; right: 30px; bottom: 0; width: 830px; height: 756px; }
+  .drift { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; }
+
+  /* ---------- 2 · idea ---------- */
+  .s-idea .cols { display: grid; grid-template-columns: 1fr 620px; gap: 60px; }
+  .s-idea .cols > div:last-child { padding-top: 96px; }
+  .pillars { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; }
+  .pillar { display: flex; gap: 22px; align-items: flex-start; }
+  .pillar h4 { font-family: var(--din); font-weight: 700; font-size: 36px; color: var(--snow); margin: 4px 0 6px; }
+  .pillar p { font-size: 27px; line-height: 1.35; color: var(--frost); }
+  .define { padding: 30px 34px; margin-bottom: 24px; }
+  .define .word { font-family: var(--din); font-weight: 700; font-size: 44px; color: var(--yellow); }
+  .define .word small { font-family: var(--sans); font-weight: 400; font-size: 26px; color: var(--frost); margin-left: 8px; font-style: italic; }
+  .define p { font-size: 26px; line-height: 1.4; color: var(--frost); margin-top: 8px; }
+  .define p b { color: var(--snow); font-weight: 600; }
+  .winter-list { padding: 26px 34px; }
+  .winter-list h5 {
+    font-family: var(--din); font-weight: 700; font-size: 26px; letter-spacing: 0.16em;
+    text-transform: uppercase; color: var(--ice); margin-bottom: 10px;
+  }
+  .winter-list .row { display: grid; grid-template-columns: 150px 1fr; gap: 14px; padding: 12px 0; border-top: 1.5px solid var(--hair); font-size: 26px; line-height: 1.3; }
+  .winter-list .row:first-of-type { border-top: 0; }
+  .winter-list .row span:first-child { font-family: var(--din); font-weight: 700; color: var(--frost); letter-spacing: 0.08em; text-transform: uppercase; font-size: 23px; padding-top: 3px; }
+
+  /* ---------- 3 · fighters ---------- */
+  .fighters { display: grid; grid-template-columns: 410px 410px 1fr; gap: 26px; margin-top: 6px; }
+  .fighter { padding: 26px 30px 28px; display: flex; flex-direction: column; }
+  .fighter .art { height: 250px; display: grid; place-items: center; margin-bottom: 14px; }
+  .fighter .art .disc { width: 240px; height: 240px; border-radius: 50%; background: var(--c); display: grid; place-items: center; box-shadow: inset 0 -14px 0 rgba(0,0,0,0.12); }
+  .fighter .art .disc svg { width: 190px; height: 228px; margin-top: 6px; }
+  .fighter h3 { font-family: var(--din); font-weight: 700; font-size: 52px; line-height: 1; }
+  .fighter .role { font-size: 26px; color: var(--frost); margin-top: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .chip {
+    font-family: var(--din); font-weight: 700; font-size: 24px; letter-spacing: 0.04em;
+    padding: 6px 14px 5px; border-radius: 999px;
+    background: rgba(143, 225, 244, 0.12); color: var(--ice); border: 1.5px solid rgba(143, 225, 244, 0.3);
+  }
+  .ability { margin-top: 18px; padding-top: 16px; border-top: 1.5px solid var(--hair); }
+  .ability .name { font-family: var(--din); font-weight: 700; font-size: 26px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+  .ability p { font-size: 26px; line-height: 1.35; color: var(--snow); margin-top: 6px; }
+  .fighter.star { border-color: rgba(252, 203, 5, 0.65); background: linear-gradient(180deg, rgba(2, 147, 71, 0.20), rgba(16, 33, 58, 0.82) 55%); position: relative; }
+  .fighter.star .badge {
+    position: absolute; top: -20px; right: 28px;
+    background: var(--yellow); color: #14161c;
+    font-family: var(--din); font-weight: 700; font-size: 24px; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 8px 16px 6px; border-radius: 999px;
+  }
+  .grow { height: 330px; margin: -6px -10px 12px; }
+  .grow svg { width: 100%; height: 100%; }
+  .star-body { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  .star-body ul { list-style: none; }
+  .star-body li { font-size: 27px; line-height: 1.32; padding-left: 34px; position: relative; margin-bottom: 9px; }
+  .star-body li::before { content: "❄"; position: absolute; left: 0; top: 0; color: var(--ice); font-size: 22px; }
+  .star-body li b { color: var(--yellow); font-weight: 600; }
+
+  /* ---------- 4 · how it plays ---------- */
+  .moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 34px; }
+  .move { padding: 26px 28px; position: relative; display: grid; grid-template-columns: 86px 1fr; gap: 20px; align-items: start; min-height: 196px; }
+  .move .ico { width: 86px; height: 86px; border-radius: 50%; background: rgba(143, 225, 244, 0.12); display: grid; place-items: center; }
+  .move .ico svg { width: 58px; height: 58px; stroke: var(--ice); fill: none; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+  .move h4 { font-family: var(--din); font-weight: 700; font-size: 36px; line-height: 1.05; margin: 0 0 8px; }
+  .move p { font-size: 26px; line-height: 1.35; color: var(--frost); }
+  .move .tag { display: inline-block; margin-bottom: 8px; font-family: var(--din); font-weight: 700; font-size: 20px; letter-spacing: 0.12em; padding: 5px 10px 3px; border-radius: 8px; background: rgba(252, 203, 5, 0.14); color: var(--yellow); }
+  .move .tag.alt { background: rgba(143, 225, 244, 0.14); color: var(--ice); }
+  .move .tag.ut { background: rgba(235, 81, 82, 0.16); color: #ff8a8b; }
+  .s-plays .lede { max-width: none; }
+  .spec-strip { margin-top: 28px; display: flex; gap: 18px; flex-wrap: wrap; font-size: 26px; color: var(--frost); }
+  .spec-strip span { padding: 10px 18px; border-radius: 12px; border: 1.5px dashed var(--hair); }
+  .spec-strip b { color: var(--snow); font-weight: 600; }
+
+  /* ---------- 5 · live demo ---------- */
+  .s-demo .cols { display: grid; grid-template-columns: 1fr 860px; gap: 56px; height: 100%; }
+  .live-dot { background: var(--pvd-red); position: relative; }
+  .live-dot::after {
+    content: ""; position: absolute; inset: -8px; border-radius: 50%;
+    border: 3px solid var(--pvd-red); opacity: 0.6;
+    animation: ping 1.8s ease-out infinite;
+  }
+  @keyframes ping { from { transform: scale(0.85); opacity: 0.7; } to { transform: scale(1.35); opacity: 0; } }
+  .s-demo .title { font-size: 124px; line-height: 0.96; margin-bottom: 40px; }
+  .linkrow { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; }
+  .play-btn {
+    display: inline-flex; align-items: center; gap: 18px;
+    background: var(--yellow); color: #14161c; text-decoration: none;
+    font-family: var(--din); font-weight: 700; font-size: 40px;
+    padding: 18px 30px 15px; border-radius: 16px;
+    box-shadow: 0 8px 0 #b89300;
+  }
+  .play-btn svg { width: 34px; height: 34px; fill: currentColor; }
+  .play-btn.placeholder {
+    background: transparent; color: var(--yellow); box-shadow: none;
+    border: 3px dashed rgba(252, 203, 5, 0.75);
+  }
+  .repo-link {
+    display: inline-flex; align-items: center; gap: 16px;
+    color: var(--snow); text-decoration: none;
+    font-family: var(--din); font-weight: 700; font-size: 40px;
+  }
+  .repo-link svg { width: 42px; height: 42px; fill: var(--snow); flex: none; }
+  .qr-row { display: flex; align-items: center; gap: 28px; margin-top: 34px; }
+  .qr { width: 236px; height: 236px; background: #fff; border-radius: 18px; padding: 8px; flex: none; box-shadow: 0 0 0 6px rgba(143, 225, 244, 0.25); }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .qr-cap { font-size: 28px; line-height: 1.35; color: var(--frost); }
+  .qr-cap b { display: block; font-family: var(--din); font-weight: 700; font-size: 36px; color: var(--snow); margin-bottom: 4px; }
+  .shot-wrap { align-self: center; margin-top: -20px; }
+  .shot {
+    position: relative; width: 860px; height: 484px;
+    border-radius: 22px; overflow: hidden;
+    border: 3px solid rgba(190, 235, 255, 0.55);
+    box-shadow: 0 0 0 10px rgba(143, 225, 244, 0.08), 0 30px 80px rgba(0, 0, 0, 0.45);
+    background: #cfe3f2;
+  }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: none; }
+  .shot.loaded img { display: block; }
+  .shot .fallback { position: absolute; inset: 0; }
+  .shot.loaded .fallback { display: none; }
+  .shot .fallback svg { width: 100%; height: 100%; display: block; }
+  .shot-cap { margin-top: 18px; font-size: 26px; color: var(--frost); display: flex; gap: 14px; align-items: center; }
+  .shot-cap::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--ice); }
+
+  /* ---------- 6 · tech stack ---------- */
+  .s-stack .cols { display: grid; grid-template-columns: 1fr 500px; gap: 40px; margin-top: 6px; }
+  .layers { display: flex; flex-direction: column; gap: 16px; }
+  .layer { display: grid; grid-template-columns: 250px 1fr; gap: 24px; align-items: center; padding: 22px 28px; }
+  .layer .lname { display: flex; align-items: center; gap: 16px; font-family: var(--din); font-weight: 700; font-size: 32px; letter-spacing: 0.1em; text-transform: uppercase; }
+  .layer .lname .dot { width: 50px; height: 50px; font-size: 26px; }
+  .layer .chips { margin-top: 0; }
+  .layer .chip { font-size: 26px; background: rgba(243, 248, 252, 0.08); color: var(--snow); border-color: rgba(243, 248, 252, 0.22); }
+  .layer .chip.hl { background: rgba(252, 203, 5, 0.16); color: var(--yellow); border-color: rgba(252, 203, 5, 0.45); }
+  .layer p { font-size: 25px; line-height: 1.35; color: var(--frost); margin-top: 10px; }
+  .budget { padding: 28px 34px; }
+  .budget h5 { font-family: var(--din); font-weight: 700; font-size: 26px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ice); margin-bottom: 6px; }
+  .budget .stat { padding: 16px 0; border-top: 1.5px solid var(--hair); }
+  .budget .stat:first-of-type { border-top: 0; }
+  .budget .num { font-family: var(--din); font-weight: 700; font-size: 64px; line-height: 1; color: var(--yellow); }
+  .budget .lbl { font-size: 25px; color: var(--frost); margin-top: 4px; }
+
+  /* ---------- 7 · multiplayer ---------- */
+  .s-net .cols { display: grid; grid-template-columns: 1010px 1fr; gap: 44px; margin-top: 2px; }
+  .net-diagram svg { width: 1010px; height: 650px; display: block; }
+  .net-side { display: flex; flex-direction: column; gap: 18px; }
+  .net-card { padding: 22px 28px; }
+  .net-card h5 { font-family: var(--din); font-weight: 700; font-size: 26px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice); margin-bottom: 10px; }
+  .net-card .line { display: grid; grid-template-columns: 170px 1fr; gap: 14px; font-size: 25px; line-height: 1.32; padding: 7px 0; }
+  .net-card .line > span:first-child { font-family: var(--din); font-weight: 700; color: var(--snow); font-size: 27px; }
+  .net-card .line .muted { color: var(--frost); }
+
+  /* ---------- 8 · what's next ---------- */
+  .metro { position: relative; height: 560px; margin-top: -10px; }
+  .metro svg.track { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .stop { position: absolute; width: 360px; transform: translateX(-50%); text-align: center; }
+  .stop.up { bottom: calc(50% + 62px); }
+  .stop.down { top: calc(50% + 62px); }
+  .stop h4 { font-family: var(--din); font-weight: 700; font-size: 38px; line-height: 1.05; color: var(--snow); }
+  .helmet-ico { width: 64px; height: 28px; vertical-align: -2px; margin-right: 8px; }
+  .stop p { font-size: 25px; line-height: 1.32; color: var(--frost); margin-top: 8px; }
+  .stop.here h4 { color: var(--yellow); }
+  .also { margin-top: 18px; font-size: 27px; color: var(--frost); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+  .also b { color: var(--snow); font-weight: 600; }
+  .also .sep { color: var(--ice); }
+
+  /* ---------- 9 · thanks ---------- */
+  .s-thanks .big { font-family: var(--din); font-weight: 700; font-size: 190px; line-height: 0.92; margin-top: 40px; }
+  .s-thanks .big .i { background: linear-gradient(180deg, #ffffff 0%, #bdefff 45%, #5fd3f0 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .s-thanks .thx { font-size: 46px; color: var(--snow); margin-top: 26px; }
+  .s-thanks .thx b { color: var(--yellow); font-weight: 600; }
+  .s-thanks .links { margin-top: 54px; display: flex; flex-direction: column; gap: 22px; }
+  .s-thanks .links .repo-link, .s-thanks .links .site-link { font-size: 38px; }
+  .site-link { display: inline-flex; align-items: center; gap: 16px; color: var(--frost); text-decoration: none; font-family: var(--din); font-weight: 700; }
+  .site-link svg { width: 42px; height: 42px; stroke: var(--frost); fill: none; stroke-width: 2; flex: none; }
+  .s-thanks .qr { position: absolute; left: 860px; top: 520px; width: 260px; height: 260px; }
+  .s-thanks .qr-label { position: absolute; left: 790px; top: 800px; width: 400px; text-align: center; font-family: var(--din); font-weight: 700; font-size: 24px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--frost); }
+  .s-thanks .hero-art { position: absolute; right: 40px; bottom: 110px; width: 600px; height: 700px; }
+
+  /* ---------- overlays: notes, hint, blank ---------- */
+  #notes-panel {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    max-height: 42vh; overflow: auto;
+    background: rgba(3, 7, 14, 0.95);
+    border-top: 2px solid var(--yellow);
+    padding: 18px 28px 22px;
+    font-family: var(--sans); color: var(--snow);
+    display: none;
+  }
+  body.show-notes #notes-panel { display: grid; grid-template-columns: 1fr auto; gap: 28px; }
+  #notes-panel .n-body { font-size: clamp(16px, 1.35vw, 22px); line-height: 1.45; }
+  #notes-panel .n-body ul { padding-left: 1.2em; }
+  #notes-panel .n-body li { margin: 2px 0; }
+  #notes-panel .n-body b { color: var(--yellow); font-weight: 600; }
+  #notes-panel .n-meta { font-family: var(--din); font-weight: 700; font-size: clamp(16px, 1.3vw, 22px); color: var(--frost); text-align: right; white-space: nowrap; line-height: 1.5; }
+  #notes-panel .n-meta .clock { font-size: clamp(26px, 2.4vw, 40px); color: var(--snow); }
+  #notes-panel .n-meta .next { max-width: 22vw; white-space: normal; }
+
+  #hint {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 9;
+    font-family: var(--din); font-weight: 700; font-size: 15px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--frost); background: rgba(3, 7, 14, 0.7); padding: 8px 14px; border-radius: 999px;
+    transition: opacity 600ms ease; pointer-events: none;
+  }
+  #hint.gone { opacity: 0; }
+  body.show-notes #hint { display: none; }
+
+  #blank { position: fixed; inset: 0; background: #000; z-index: 20; display: none; }
+  body.blank #blank { display: block; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-dot::after { animation: none; }
+    .slide { transition: none; }
+  }
+</style>
+</head>
+<body class="no-anim">
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="frost-edge" aria-hidden="true"></div>
+
+<!-- ==========================================================
+     Reusable art: low-poly fighters + Viking helmet + icons
+     (all drawn on a 200 x 240 grid so they can be layered)
+     ========================================================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Penguin -->
+    <symbol id="c-penguin" viewBox="0 0 200 240">
+      <ellipse cx="100" cy="229" rx="62" ry="8" fill="rgba(0,0,0,0.22)"/>
+      <polygon points="64,228 96,228 90,214 72,214" fill="#f59a23"/>
+      <polygon points="104,228 136,228 128,214 110,214" fill="#e88a12"/>
+      <polygon points="52,100 26,152 36,172 60,140" fill="#1b2638"/>
+      <polygon points="148,100 174,152 164,172 140,140" fill="#243249"/>
+      <polygon points="100,28 140,50 158,108 154,180 128,220 72,220 46,180 42,108 60,50" fill="#1b2638"/>
+      <polygon points="100,28 140,50 158,108 154,180 128,220 100,220" fill="#243249"/>
+      <polygon points="100,72 128,88 136,132 130,182 112,208 88,208 70,182 64,132 72,88" fill="#f6fafc"/>
+      <polygon points="100,72 128,88 136,132 130,182 112,208 100,208" fill="#dde8f1"/>
+      <circle cx="83" cy="60" r="10" fill="#fff"/><circle cx="86" cy="62" r="5" fill="#0b1220"/>
+      <circle cx="117" cy="60" r="10" fill="#fff"/><circle cx="114" cy="62" r="5" fill="#0b1220"/>
+      <polygon points="70,44 93,52 92,56 69,49" fill="#0b1220"/>
+      <polygon points="130,44 107,52 108,56 131,49" fill="#0b1220"/>
+      <polygon points="90,72 110,72 100,90" fill="#f59a23"/>
+      <polygon points="90,72 110,72 100,79" fill="#ffb547"/>
+      <polygon points="62,90 138,90 141,103 59,103" fill="#fccb05"/>
+      <polygon points="118,100 132,100 138,138 124,136" fill="#d9af04"/>
+    </symbol>
+
+    <!-- Polar bear -->
+    <symbol id="c-bear" viewBox="0 0 200 240">
+      <ellipse cx="100" cy="229" rx="70" ry="8" fill="rgba(0,0,0,0.22)"/>
+      <circle cx="68" cy="40" r="15" fill="#eef3f7"/><circle cx="68" cy="40" r="7" fill="#b9c9d8"/>
+      <circle cx="132" cy="40" r="15" fill="#dfe8f0"/><circle cx="132" cy="40" r="7" fill="#b9c9d8"/>
+      <polygon points="58,110 142,110 166,152 160,206 132,224 68,224 40,206 34,152" fill="#eef3f7"/>
+      <polygon points="100,110 142,110 166,152 160,206 132,224 100,224" fill="#dbe6ef"/>
+      <polygon points="78,140 122,140 130,180 116,210 84,210 70,180" fill="#f8fbfd"/>
+      <polygon points="40,124 18,172 32,188 56,148" fill="#e6eef5"/>
+      <polygon points="160,124 182,172 168,188 144,148" fill="#d3dfea"/>
+      <polygon points="56,214 92,214 92,230 52,230" fill="#e6eef5"/>
+      <polygon points="108,214 144,214 148,230 108,230" fill="#d3dfea"/>
+      <polygon points="62,50 82,32 118,32 138,50 146,80 130,108 70,108 54,80" fill="#eef3f7"/>
+      <polygon points="100,32 118,32 138,50 146,80 130,108 100,108" fill="#dfe8f0"/>
+      <polygon points="80,76 120,76 126,94 100,106 74,94" fill="#ffffff"/>
+      <polygon points="90,77 110,77 100,89" fill="#0b1220"/>
+      <circle cx="82" cy="62" r="5.5" fill="#0b1220"/>
+      <circle cx="118" cy="62" r="5.5" fill="#0b1220"/>
+      <polygon points="70,50 92,55 91,59 70,54" fill="#8ea3b8"/>
+      <polygon points="130,50 108,55 109,59 130,54" fill="#8ea3b8"/>
+    </symbol>
+
+    <!-- Snowman -->
+    <symbol id="c-snowman" viewBox="0 0 200 240">
+      <ellipse cx="100" cy="231" rx="58" ry="7" fill="rgba(0,0,0,0.22)"/>
+      <polyline points="64,108 34,84" stroke="#7a4b25" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <polyline points="44,92 36,76" stroke="#7a4b25" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <polyline points="136,108 168,86" stroke="#6a3f1d" stroke-width="6" stroke-linecap="round" fill="none"/>
+      <polyline points="158,93 170,102" stroke="#6a3f1d" stroke-width="5" stroke-linecap="round" fill="none"/>
+      <polygon points="100,130 130.6,139.9 149.5,165.9 149.5,198.1 130.6,224.1 100,234 69.4,224.1 50.5,198.1 50.5,165.9 69.4,139.9" fill="#f4f8fb"/>
+      <polygon points="100,130 130.6,139.9 149.5,165.9 149.5,198.1 130.6,224.1 100,234" fill="#d9e5ef"/>
+      <polygon points="100,76 122.3,83.3 136.1,102.3 136.1,125.7 122.3,144.7 100,152 77.7,144.7 63.9,125.7 63.9,102.3 77.7,83.3" fill="#f7fafc"/>
+      <polygon points="100,76 122.3,83.3 136.1,102.3 136.1,125.7 122.3,144.7 100,152" fill="#dde8f1"/>
+      <polygon points="100,24 116.5,29.3 126.6,43.3 126.6,60.7 116.5,74.7 100,80 83.5,74.7 73.4,60.7 73.4,43.3 83.5,29.3" fill="#f7fafc"/>
+      <polygon points="100,24 116.5,29.3 126.6,43.3 126.6,60.7 116.5,74.7 100,80" fill="#e1eaf2"/>
+      <polygon points="72,74 128,74 130,87 70,87" fill="#ee372f"/>
+      <polygon points="112,84 125,84 131,120 118,118" fill="#c92a23"/>
+      <circle cx="90" cy="47" r="4.5" fill="#14161c"/><circle cx="110" cy="47" r="4.5" fill="#14161c"/>
+      <polygon points="84,38 95,41 95,43.5 84,41" fill="#14161c"/>
+      <polygon points="116,38 105,41 105,43.5 116,41" fill="#14161c"/>
+      <polygon points="99,53 130,59 99,61" fill="#f26423"/>
+      <circle cx="89" cy="66" r="2.3" fill="#14161c"/><circle cx="95" cy="69" r="2.3" fill="#14161c"/>
+      <circle cx="101" cy="70" r="2.3" fill="#14161c"/><circle cx="107" cy="69" r="2.3" fill="#14161c"/>
+      <circle cx="100" cy="104" r="4.5" fill="#14161c"/><circle cx="100" cy="124" r="4.5" fill="#14161c"/>
+      <circle cx="100" cy="168" r="5" fill="#14161c"/><circle cx="100" cy="192" r="5" fill="#14161c"/>
+    </symbol>
+
+    <!-- Viking helmet ("Berserker" cosmetic), sized for the snowman head -->
+    <symbol id="c-helmet" viewBox="0 0 200 240">
+      <path d="M74 36 Q66 30 58 14 Q54 6 50 2 Q46 22 56 34 Q64 42 76 42 Z" fill="#f3ead7"/>
+      <path d="M74 36 Q66 30 58 14 Q62 30 70 38 Z" fill="#d8ccb2"/>
+      <path d="M126 36 Q134 30 142 14 Q146 6 150 2 Q154 22 144 34 Q136 42 124 42 Z" fill="#e6dcc4"/>
+      <path d="M72 40 Q72 8 100 6 Q128 8 128 40 Z" fill="#a7b3bf"/>
+      <path d="M100 6 Q128 8 128 40 L100 40 Z" fill="#8f9caa"/>
+      <rect x="68" y="34" width="64" height="9" rx="2" fill="#c08a3e"/>
+      <rect x="96" y="8" width="8" height="32" fill="#c08a3e"/>
+      <circle cx="78" cy="38.5" r="2" fill="#f0d59a"/><circle cx="92" cy="38.5" r="2" fill="#f0d59a"/>
+      <circle cx="108" cy="38.5" r="2" fill="#f0d59a"/><circle cx="122" cy="38.5" r="2" fill="#f0d59a"/>
+    </symbol>
+
+    <!-- Snowball -->
+    <symbol id="c-ball" viewBox="0 0 40 40">
+      <circle cx="20" cy="20" r="17" fill="#ffffff"/>
+      <path d="M20 3 A17 17 0 0 1 20 37 A12 17 0 0 0 20 3 Z" fill="#d6e4ef"/>
+      <circle cx="14" cy="13" r="4" fill="#ffffff" opacity="0.9"/>
+    </symbol>
+
+    <!-- Snowflake (kicker dots) -->
+    <symbol id="i-flake" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/>
+        <path d="M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5M3.6 10.4l3.4-.9-.9-3.4M20.4 13.6l-3.4.9.9 3.4M6.1 17.9l.9-3.4-3.4-.9M17.9 6.1l-.9 3.4 3.4.9"/>
+      </g>
+    </symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+    <symbol id="i-hop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 19q3-8 6 0q4-11 8 0q3-9 6-4"/></g></symbol>
+    <symbol id="i-mesh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 2M6 6l5 12M18 8l-7 10"/><circle cx="6" cy="6" r="2.6" fill="currentColor"/><circle cx="18" cy="8" r="2.6" fill="currentColor"/><circle cx="11" cy="18" r="2.6" fill="currentColor"/></g></symbol>
+    <symbol id="i-cube" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3Z"/><path d="M3.5 7.3L12 12l8.5-4.7M12 12v9.5"/></g></symbol>
+
+    <!-- GitHub mark -->
+    <symbol id="i-github" viewBox="0 0 16 16">
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>
+    </symbol>
+    <!-- Play triangle -->
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3.5v17a1 1 0 0 0 1.5.86l14-8.5a1 1 0 0 0 0-1.72l-14-8.5A1 1 0 0 0 6 3.5Z"/></symbol>
+
+    <!-- Repo QR code (generated offline; encodes https://github.com/lmartins18/brr-zerker) -->
+    <symbol id="qr-repo" viewBox="0 0 37 37">
+      <rect width="37" height="37" fill="#fff"/>
+      <path fill="#0a1220" d="M4 4h7v1h-7zM12 4h2v1h-2zM15 4h1v1h-1zM17 4h1v1h-1zM21 4h1v1h-1zM26 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h2v1h-2zM18 5h1v1h-1zM20 5h4v1h-4zM26 5h1v1h-1zM32 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h3v1h-3zM16 6h2v1h-2zM19 6h1v1h-1zM22 6h2v1h-2zM26 6h1v1h-1zM28 6h3v1h-3zM32 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM16 7h2v1h-2zM20 7h2v1h-2zM24 7h1v1h-1zM26 7h1v1h-1zM28 7h3v1h-3zM32 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h1v1h-1zM14 8h2v1h-2zM17 8h2v1h-2zM20 8h2v1h-2zM23 8h1v1h-1zM26 8h1v1h-1zM28 8h3v1h-3zM32 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM17 9h1v1h-1zM20 9h2v1h-2zM24 9h1v1h-1zM26 9h1v1h-1zM32 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h7v1h-7zM15 11h3v1h-3zM19 11h1v1h-1zM22 11h2v1h-2zM4 12h1v1h-1zM7 12h7v1h-7zM16 12h1v1h-1zM18 12h1v1h-1zM21 12h1v1h-1zM25 12h1v1h-1zM28 12h1v1h-1zM30 12h3v1h-3zM5 13h1v1h-1zM7 13h1v1h-1zM9 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM18 13h2v1h-2zM21 13h3v1h-3zM25 13h1v1h-1zM27 13h2v1h-2zM30 13h2v1h-2zM5 14h1v1h-1zM7 14h2v1h-2zM10 14h1v1h-1zM12 14h1v1h-1zM14 14h3v1h-3zM19 14h4v1h-4zM24 14h1v1h-1zM27 14h2v1h-2zM30 14h1v1h-1zM4 15h2v1h-2zM8 15h2v1h-2zM11 15h5v1h-5zM18 15h1v1h-1zM21 15h1v1h-1zM24 15h4v1h-4zM29 15h1v1h-1zM32 15h1v1h-1zM10 16h1v1h-1zM12 16h1v1h-1zM16 16h1v1h-1zM20 16h1v1h-1zM24 16h1v1h-1zM26 16h2v1h-2zM32 16h1v1h-1zM4 17h5v1h-5zM12 17h2v1h-2zM17 17h1v1h-1zM19 17h1v1h-1zM21 17h2v1h-2zM26 17h7v1h-7zM4 18h3v1h-3zM10 18h2v1h-2zM13 18h1v1h-1zM15 18h2v1h-2zM19 18h3v1h-3zM23 18h4v1h-4zM28 18h1v1h-1zM30 18h1v1h-1zM32 18h1v1h-1zM4 19h3v1h-3zM8 19h2v1h-2zM13 19h3v1h-3zM18 19h3v1h-3zM22 19h2v1h-2zM27 19h2v1h-2zM30 19h1v1h-1zM32 19h1v1h-1zM4 20h3v1h-3zM8 20h1v1h-1zM10 20h4v1h-4zM15 20h1v1h-1zM18 20h3v1h-3zM23 20h3v1h-3zM29 20h1v1h-1zM4 21h3v1h-3zM9 21h1v1h-1zM11 21h2v1h-2zM15 21h3v1h-3zM19 21h1v1h-1zM21 21h1v1h-1zM23 21h1v1h-1zM28 21h1v1h-1zM30 21h2v1h-2zM4 22h4v1h-4zM9 22h2v1h-2zM13 22h1v1h-1zM15 22h2v1h-2zM19 22h2v1h-2zM22 22h2v1h-2zM28 22h2v1h-2zM32 22h1v1h-1zM4 23h3v1h-3zM9 23h1v1h-1zM14 23h1v1h-1zM16 23h1v1h-1zM18 23h2v1h-2zM23 23h1v1h-1zM26 23h1v1h-1zM29 23h2v1h-2zM4 24h2v1h-2zM10 24h1v1h-1zM13 24h1v1h-1zM15 24h5v1h-5zM21 24h2v1h-2zM24 24h8v1h-8zM12 25h1v1h-1zM16 25h1v1h-1zM18 25h2v1h-2zM24 25h1v1h-1zM28 25h2v1h-2zM4 26h7v1h-7zM12 26h1v1h-1zM14 26h2v1h-2zM18 26h2v1h-2zM21 26h4v1h-4zM26 26h1v1h-1zM28 26h2v1h-2zM4 27h1v1h-1zM10 27h1v1h-1zM12 27h2v1h-2zM15 27h1v1h-1zM18 27h4v1h-4zM23 27h2v1h-2zM28 27h1v1h-1zM32 27h1v1h-1zM4 28h1v1h-1zM6 28h3v1h-3zM10 28h1v1h-1zM12 28h1v1h-1zM14 28h1v1h-1zM16 28h5v1h-5zM22 28h8v1h-8zM31 28h1v1h-1zM4 29h1v1h-1zM6 29h3v1h-3zM10 29h1v1h-1zM12 29h2v1h-2zM16 29h2v1h-2zM19 29h3v1h-3zM25 29h1v1h-1zM32 29h1v1h-1zM4 30h1v1h-1zM6 30h3v1h-3zM10 30h1v1h-1zM13 30h3v1h-3zM17 30h1v1h-1zM19 30h1v1h-1zM22 30h1v1h-1zM24 30h2v1h-2zM27 30h2v1h-2zM30 30h3v1h-3zM4 31h1v1h-1zM10 31h1v1h-1zM13 31h2v1h-2zM16 31h1v1h-1zM18 31h2v1h-2zM22 31h1v1h-1zM26 31h2v1h-2zM29 31h2v1h-2zM32 31h1v1h-1zM4 32h7v1h-7zM12 32h2v1h-2zM17 32h1v1h-1zM22 32h3v1h-3zM26 32h1v1h-1zM28 32h1v1h-1z"/>
+    </symbol>
+  </defs>
+</svg>
+
+<main id="stage">
+
+<!-- ==========================================================
+     1 · Title
+     ========================================================== -->
+<section class="slide s-title" data-title="Title">
+  <div class="lockup">
+    <span class="prov">PROVIDENCE</span>
+    <img src="assets/pvd-code-coffee-logo.svg" alt="Code &amp; Coffee">
+  </div>
+  <div class="event">Winter Hackathon 2026</div>
+
+  <h1 class="wordmark"><span class="brr">BRR</span>-ZERKER</h1>
+  <p class="tagline">A snowball-fighting arena game that runs in your browser.</p>
+  <p class="sub">Penguins vs. polar bears vs. snowmen · Quake-style movement · peer-to-peer</p>
+
+  <svg class="hero-art" viewBox="0 0 900 820" aria-hidden="true">
+    <defs>
+      <radialGradient id="moon" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#2a5b8c" stop-opacity="0.55"/>
+        <stop offset="70%" stop-color="#173a63" stop-opacity="0.35"/>
+        <stop offset="100%" stop-color="#173a63" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <circle cx="470" cy="420" r="360" fill="url(#moon)"/>
+    <circle cx="470" cy="420" r="300" fill="none" stroke="rgba(143,225,244,0.18)" stroke-width="2"/>
+    <circle cx="470" cy="420" r="230" fill="none" stroke="rgba(143,225,244,0.10)" stroke-width="2"/>
+    <!-- snowballs in flight -->
+    <g opacity="0.9">
+      <path d="M150 300 Q260 230 340 270" stroke="rgba(255,255,255,0.35)" stroke-width="4" fill="none" stroke-dasharray="2 12" stroke-linecap="round"/>
+      <use href="#c-ball" x="330" y="250" width="40" height="40"/>
+      <path d="M800 330 Q700 250 610 300" stroke="rgba(255,255,255,0.35)" stroke-width="4" fill="none" stroke-dasharray="2 12" stroke-linecap="round"/>
+      <use href="#c-ball" x="592" y="282" width="34" height="34"/>
+    </g>
+    <!-- fighters -->
+    <use href="#c-penguin" x="40" y="420" width="250" height="300"/>
+    <use href="#c-bear" x="620" y="350" width="300" height="360"/>
+    <use href="#c-snowman" x="275" y="190" width="400" height="480"/>
+    <use href="#c-helmet" x="275" y="190" width="400" height="480"/>
+  </svg>
+
+  <div class="presenter">
+    <span class="dot" style="--c: var(--cyan)">LM</span>
+    <div>
+      <div class="name">Luis Martins</div>
+      <div class="meta">PVD Code &amp; Coffee · Winter Hackathon 2026 · Dec 12, 2026</div>
+    </div>
+  </div>
+
+  <svg class="drift" viewBox="0 0 1920 120" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 70 Q160 30 330 62 T700 58 T1080 64 T1460 50 T1920 60 V120 H0 Z" fill="#dbe9f4"/>
+    <path d="M0 88 Q220 60 460 86 T980 84 T1500 80 T1920 84 V120 H0 Z" fill="#f2f8fc"/>
+  </svg>
+
+  <aside class="notes">
+    <ul>
+      <li><b>~0:20.</b> Hi, I'm Luis. This is <b>Brr-zerker</b>.</li>
+      <li>One line: snowball fights with Quake / Unreal Tournament movement, in a browser tab.</li>
+      <li>Built around the Winter theme from the ground up: fighters, ammo, maps, even the KO.</li>
+    </ul>
+  </aside>
+</section>
+
+<!-- ==========================================================
+     2 · The idea
+     ========================================================== -->
+<section class="slide s-idea" data-title="The idea">
+  <div class="cols">
+    <div>
+      <div class="kicker"><span class="dot" style="--c: var(--cyan)"><svg class="ico-s"><use href="#i-flake"/></svg></span>The idea</div>
+      <h2 class="title">Quake movement.<br><span class="i">Snowball ammo.</span></h2>
+      <p class="lede">A fast, goofy arena game where <b>penguins, polar bears and snowmen</b> strafe-jump, dodge and snow-jump around frozen arenas, pelting each other with snowballs.</p>
+
+      <div class="pillars">
+        <div class="pillar"><span class="dot" style="--c: var(--yellow)" data-dark>1</span>
+          <div><h4>Movement is the skill</h4><p>Strafe-jumps, dodges and snow-jumps reward practice.</p></div></div>
+        <div class="pillar"><span class="dot" style="--c: var(--green)">2</span>
+          <div><h4>Instant fun</h4><p>Click a link, play in seconds. Nothing to install.</p></div></div>
+        <div class="pillar"><span class="dot" style="--c: var(--blue)">3</span>
+          <div><h4>Runs everywhere</h4><p>Low-poly on purpose: laptop or phone.</p></div></div>
+        <div class="pillar"><span class="dot" style="--c: var(--red)">4</span>
+          <div><h4>Frozen, not fragged</h4><p>Nobody dies. You get <i>frozen</i> and pop back in 2 s.</p></div></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel define">
+        <div class="word">brr·zerk·er <small>noun</small></div>
+        <p><b>brr</b> (it's freezing) + <b>berserker</b> (a Norse warrior fighting in a frenzy). A snowball fight that got out of hand.</p>
+      </div>
+      <div class="panel winter-list">
+        <h5>Winter in every layer</h5>
+        <div class="row"><span>Ammo</span><span>Snowballs, slush, icicles</span></div>
+        <div class="row"><span>Arenas</span><span>Igloo Yard, Frozen Lake, Ski Lodge</span></div>
+        <div class="row"><span>Pickups</span><span>Hot Cocoa, Scarf, Parka</span></div>
+        <div class="row"><span>Power-up</span><span><b style="color:var(--yellow);font-weight:600">Brr-zerk</b>: triple damage</span></div>
+        <div class="row"><span>KO</span><span>“Penguin froze Snowman”</span></div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <ul>
+      <li><b>~0:45.</b> The name: <b>brr</b> + <b>berserker</b>.</li>
+      <li>Pitch: arena-shooter skill ceiling, snowball-fight silliness.</li>
+      <li><b>Winter theme</b> is not a skin: ammo, maps, pickups, power-ups, and the KO is a <i>freeze</i>.</li>
+      <li>Family-friendly on purpose: nobody gets killed.</li>
+      <li>Instant: it's a link. No install, no account.</li>
+    </ul>
+  </aside>
+</section>
+
+<!-- ==========================================================
+     3 · Meet the fighters
+     ========================================================== -->
+<section class="slide s-fighters" data-title="Meet the fighters">
+  <div class="kicker"><span class="dot" style="--c: var(--green)"><svg class="ico-s"><use href="#i-flake"/></svg></span>Meet the fighters</div>
+  <h2 class="title">Pick your fighter.</h2>
+
+  <div class="fighters">
+    <article class="panel fighter">
+      <div class="art"><div class="disc" style="--c: var(--cyan)"><svg viewBox="0 0 200 240"><use href="#c-penguin"/></svg></div></div>
+      <h3>Penguin</h3>
+      <div class="role">Agile skirmisher</div>
+      <div class="chips"><span class="chip">90 HP</span><span class="chip">+10% speed</span></div>
+      <div class="ability"><div class="name">Belly Slide</div><p>Drops and slides fast with a smaller hitbox. Chains onto ice.</p></div>
+    </article>
+
+    <article class="panel fighter">
+      <div class="art"><div class="disc" style="--c: var(--blue)"><svg viewBox="0 0 200 240"><use href="#c-bear"/></svg></div></div>
+      <h3>Polar Bear</h3>
+      <div class="role">Tank, area control</div>
+      <div class="chips"><span class="chip">120 HP</span><span class="chip">−10% speed</span></div>
+      <div class="ability"><div class="name">Ground Slam</div><p>Slam down from the air: area damage and big knockback.</p></div>
+    </article>
+
+    <article class="panel fighter star">
+      <span class="badge">Hit me. I dare you.</span>
+      <div class="grow">
+        <svg viewBox="0 0 860 290" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <rect x="10" y="10" width="840" height="270" rx="20" fill="rgba(2,147,71,0.22)"/>
+          <path d="M10 246 Q220 226 430 240 T850 236 V260 Q850 280 830 280 H30 Q10 280 10 260 Z" fill="#e7f1f8" opacity="0.95"/>
+          <!-- growth stages: 0, 3, 5 stacks (about +5% size per stack) -->
+          <use href="#c-snowman" x="80" y="58" width="150" height="180"/>
+          <use href="#c-snowman" x="330" y="32" width="172" height="207"/>
+          <use href="#c-snowman" x="600" y="16" width="188" height="225"/>
+          <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="24" text-anchor="middle" fill="#14161c">
+            <text x="155" y="270">0 STACKS</text>
+            <text x="416" y="270">3 STACKS</text>
+            <text x="694" y="270">5 STACKS (MAX)</text>
+          </g>
+          <g stroke="#fccb05" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M262 150 H300 M288 138 L302 150 L288 162"/>
+            <path d="M530 150 H568 M556 138 L570 150 L556 162"/>
+          </g>
+          <use href="#c-ball" x="292" y="70" width="30" height="30"/>
+          <use href="#c-ball" x="560" y="52" width="30" height="30"/>
+          <use href="#c-ball" x="800" y="40" width="30" height="30"/>
+        </svg>
+      </div>
+      <div class="star-body">
+        <div>
+          <h3>Snowman</h3>
+          <div class="role">Bruiser that feeds on hits</div>
+          <div class="ability" style="border-top:0;padding-top:0;margin-top:14px"><div class="name">Pack It On · passive</div>
+            <p>Every snowball that hits him still hurts, but packs on more snow.</p></div>
+        </div>
+        <ul>
+          <li>Each hit: <b>+10 temp HP</b> and <b>+6% damage</b></li>
+          <li>Up to 5 stacks, gone after <b>4 s</b> without a hit</li>
+          <li>Grows ~5% per stack: <b>bigger buff, bigger target</b></li>
+        </ul>
+      </div>
+    </article>
+  </div>
+
+  <aside class="notes">
+    <ul>
+      <li><b>~1:00.</b> Three fighters, small stat differences (±10–20%) so aim and movement decide fights.</li>
+      <li>Penguin: small and fast; Belly Slide chains into ice patches.</li>
+      <li>Polar Bear: tanky; Ground Slam from the air.</li>
+      <li><b>Snowman is the twist:</b> hitting him makes him stronger for a few seconds.</li>
+      <li>Counterplay: he visibly grows, so he's easier to hit, and focused fire still beats the buff.</li>
+    </ul>
+  </aside>
+</section>
+
+<!-- ==========================================================
+     4 · How it plays
+     ========================================================== -->
+<section class="slide s-plays" data-title="How it plays">
+  <div class="kicker"><span class="dot" style="--c: var(--blue)"><svg class="ico-s"><use href="#i-flake"/></svg></span>How it plays</div>
+  <h2 class="title">Movement is the skill.</h2>
+  <p class="lede">The <b>Quake / Unreal Tournament</b> feel: fast, skill-based, and a high ceiling for movement nerds.</p>
+
+  <div class="moves">
+    <div class="panel move">
+      <div class="ico"><svg viewBox="0 0 64 64"><path d="M4 54 Q12 34 20 54 Q30 26 40 54 Q50 16 60 38"/><path d="M52 30 L60 38 L60 27"/></svg></div>
+      <div><span class="tag">QUAKE</span><h4>Strafe-jump &amp; bunny hop</h4><p>Turn in the air to gain speed. Hold jump to keep hopping.</p></div>
+    </div>
+    <div class="panel move">
+      <div class="ico"><svg viewBox="0 0 64 64"><path d="M22 32 H56"/><path d="M44 20 L57 32 L44 44"/><path d="M6 20 H22"/><path d="M4 32 H14"/><path d="M6 44 H22"/></svg></div>
+      <div><span class="tag ut">UNREAL TOURNAMENT</span><h4>Dodge</h4><p>Double-tap a direction for a 15 m/s burst and a small hop.</p></div>
+    </div>
+    <div class="panel move">
+      <div class="ico"><svg viewBox="0 0 64 64"><path d="M10 6 V58"/><path d="M10 14 L4 20 M10 26 L4 32 M10 38 L4 44"/><path d="M42 56 Q16 46 16 30 Q18 14 54 10"/><path d="M44 4 L55 10 L46 19"/></svg></div>
+      <div><span class="tag ut">UNREAL TOURNAMENT</span><h4>Wall dodge</h4><p>Kick off a wall mid-air to change direction.</p></div>
+    </div>
+    <div class="panel move">
+      <div class="ico"><svg viewBox="0 0 64 64"><path d="M32 40 V6"/><path d="M22 16 L32 6 L42 16"/><path d="M32 48 l0 10 M20 46 l-8 8 M44 46 l8 8 M16 56 h-10 M48 56 h10"/></svg></div>
+      <div><span class="tag">QUAKE ROCKET JUMP</span><h4>Snow-jump</h4><p>The rocket jump: ride your own Avalanche Launcher blast.</p></div>
+    </div>
+    <div class="panel move">
+      <div class="ico"><svg viewBox="0 0 64 64"><path d="M6 46 H50"/><path d="M42 38 L52 46 L42 54"/><circle cx="14" cy="34" r="2.5"/><circle cx="24" cy="30" r="2.5"/><circle cx="8" cy="26" r="2.5"/><path d="M4 58 H60"/></svg></div>
+      <div><span class="tag alt">MODERN</span><h4>Slide</h4><p>Crouch at speed for a short, low, fast slide.</p></div>
+    </div>
+    <div class="panel move">
+      <div class="ico"><svg viewBox="0 0 64 64"><path d="M8 56 H56"/><path d="M14 48 H50"/><path d="M20 34 L32 22 L44 34"/><path d="M20 20 L32 8 L44 20"/></svg></div>
+      <div><span class="tag alt">MAPS</span><h4>Ice &amp; jump pads</h4><p>Ice patches kill friction. Snow geysers launch you up.</p></div>
+    </div>
+  </div>
+
+  <div class="spec-strip">
+    <span><b>Fixed 60 Hz</b> simulation</span>
+    <span>Gravity <b>25 m/s²</b>: snappy, not floaty</span>
+    <span>Desktop: <b>WASD + mouse</b></span>
+    <span>Phones: <b>on-screen controls</b></span>
+  </div>
+
+  <aside class="notes">
+    <ul>
+      <li><b>~0:45.</b> If you've played Quake or UT, this should feel familiar within seconds.</li>
+      <li>Strafe-jumping: steering in the air adds speed. Skilled players get fast.</li>
+      <li>Dodges and wall dodges from UT; snow-jump is our rocket jump.</li>
+      <li>Fixed 60 Hz tick: the physics feels the same on every machine.</li>
+      <li>Phones get on-screen joystick and buttons (planned).</li>
+    </ul>
+  </aside>
+</section>
+
+<!-- ==========================================================
+     5 · Live demo
+     ========================================================== -->
+<section class="slide s-demo" data-title="Live demo">
+  <div class="cols">
+    <div>
+      <div class="kicker"><span class="dot live-dot"><svg class="ico-s"><use href="#i-flake"/></svg></span>Live demo</div>
+      <h2 class="title">Let’s throw<br><span class="i">some snow.</span></h2>
+
+      <div class="linkrow">
+        <a class="play-btn" data-play-link target="_blank" rel="noopener">
+          <svg aria-hidden="true"><use href="#i-play"/></svg><span data-play-text>Play</span>
+        </a>
+      </div>
+      <div class="linkrow">
+        <a class="repo-link" data-repo-link target="_blank" rel="noopener">
+          <svg aria-hidden="true" viewBox="0 0 16 16"><use href="#i-github"/></svg><span data-repo-text></span>
+        </a>
+      </div>
+
+      <div class="qr-row">
+        <div class="qr"><svg viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="QR code to the GitHub repo"><use href="#qr-repo"/></svg></div>
+        <div class="qr-cap"><b>Scan for the code</b>Open source on GitHub.<br>Stars and issues welcome.</div>
+      </div>
+    </div>
+
+    <div class="shot-wrap">
+      <!-- Gameplay capture: drop assets/gameplay.png (or .gif) here. Falls back to an illustration if missing. -->
+      <figure class="shot" id="gameplay-shot">
+        <img alt="Brr-zerker gameplay" data-srcs="assets/gameplay.png assets/gameplay.gif">
+        <div class="fallback">
+          <svg viewBox="0 0 1600 900" aria-hidden="true">
+            <defs>
+              <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#a9cde8"/>
+                <stop offset="1" stop-color="#e3eff8"/>
+              </linearGradient>
+            </defs>
+            <rect width="1600" height="900" fill="url(#sky)"/>
+            <!-- distant hills -->
+            <polygon points="0,520 180,430 330,500 520,410 700,505 880,420 1080,500 1260,415 1440,495 1600,440 1600,560 0,560" fill="#c6dbeb"/>
+            <!-- pines -->
+            <g fill="#3d6b5a">
+              <polygon points="140,520 175,430 210,520"/><polygon points="190,525 220,450 250,525"/>
+              <polygon points="1340,515 1378,420 1416,515"/><polygon points="1400,520 1430,450 1460,520"/>
+            </g>
+            <!-- ground -->
+            <polygon points="0,540 1600,520 1600,900 0,900" fill="#f4f8fb"/>
+            <polygon points="0,700 520,640 1100,690 1600,650 1600,900 0,900" fill="#e8f0f7"/>
+            <!-- ice patch -->
+            <polygon points="560,720 980,700 1120,760 640,790" fill="#bfe6f5" opacity="0.8"/>
+            <!-- igloos -->
+            <g>
+              <path d="M300 600 A130 120 0 0 1 560 600 Z" fill="#ffffff"/>
+              <path d="M430 480 A130 120 0 0 1 560 600 L430 600 Z" fill="#e3edf5"/>
+              <path d="M398 600 A32 40 0 0 1 462 600 Z" fill="#9fb7cb"/>
+              <path d="M312 560 H548 M330 525 H530 M365 497 H495" stroke="#cfdde9" stroke-width="4"/>
+              <path d="M1050 580 A100 92 0 0 1 1250 580 Z" fill="#ffffff"/>
+              <path d="M1150 488 A100 92 0 0 1 1250 580 L1150 580 Z" fill="#e3edf5"/>
+              <path d="M1060 548 H1240 M1078 518 H1222" stroke="#cfdde9" stroke-width="4"/>
+            </g>
+            <!-- opponent: snowman, mid-throw target -->
+            <use href="#c-snowman" x="860" y="400" width="150" height="180"/>
+            <use href="#c-penguin" x="640" y="470" width="90" height="108"/>
+            <!-- snowball in flight -->
+            <path d="M800 860 Q820 640 880 520" stroke="rgba(120,150,180,0.35)" stroke-width="10" fill="none" stroke-dasharray="4 22" stroke-linecap="round"/>
+            <use href="#c-ball" x="858" y="500" width="54" height="54"/>
+            <!-- crosshair -->
+            <g stroke="#14161c" stroke-width="5" stroke-linecap="round" opacity="0.75">
+              <path d="M800 420 V440 M800 460 V480 M770 450 H790 M810 450 H830"/>
+            </g>
+            <!-- HUD -->
+            <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700">
+              <rect x="40" y="800" width="210" height="64" rx="12" fill="rgba(10,18,32,0.55)"/>
+              <text x="64" y="845" font-size="38" fill="#ffffff">♥ 100</text>
+              <rect x="1300" y="40" width="260" height="64" rx="12" fill="rgba(10,18,32,0.55)"/>
+              <text x="1325" y="85" font-size="34" fill="#fccb05">FREEZES 3</text>
+              <rect x="40" y="40" width="250" height="56" rx="12" fill="rgba(10,18,32,0.45)"/>
+              <text x="62" y="78" font-size="28" fill="#ffffff" letter-spacing="2">IGLOO YARD</text>
+            </g>
+            <!-- first-person hand + snowball -->
+            <path d="M1260 900 Q1240 760 1330 720 Q1420 700 1460 760 L1520 900 Z" fill="#1b2638"/>
+            <use href="#c-ball" x="1320" y="660" width="110" height="110"/>
+          </svg>
+        </div>
+      </figure>
+      <div class="shot-cap">Igloo Yard: the first greybox arena</div>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <ul>
+      <li><b>~2:30.</b> Switch to the game tab. Press <b>B</b> to blank this screen if you need a moment.</li>
+      <li>Show: run, strafe-jump, dodge, slide, throw snowballs (tap and charged throw).</li>
+      <li>If multiplayer is working: join from a phone or a second laptop with the room link.</li>
+      <li>If venue wifi dies: talk over the gameplay shot on this slide.</li>
+      <li>Point at the QR: the repo is public.</li>
+    </ul>
+  </aside>
+</section>
+
+<!-- ==========================================================
+     6 · Tech stack
+     ========================================================== -->
+<section class="slide s-stack" data-title="Tech stack">
+  <div class="kicker"><span class="dot" style="--c: var(--purple)"><svg class="ico-s"><use href="#i-flake"/></svg></span>Tech stack</div>
+  <h2 class="title">What’s under the snow.</h2>
+
+  <div class="cols">
+    <div class="layers">
+      <div class="panel layer">
+        <div class="lname"><span class="dot" style="--c: var(--cyan)"><svg class="ico-s"><use href="#i-eye"/></svg></span>Look</div>
+        <div>
+          <div class="chips"><span class="chip hl">Three.js</span><span class="chip">WebGL2</span><span class="chip">HTML/CSS HUD</span></div>
+          <p>Low-poly, flat shading, vertex colors. Frame rate beats fidelity.</p>
+        </div>
+      </div>
+      <div class="panel layer">
+        <div class="lname"><span class="dot" style="--c: var(--green)"><svg class="ico-s"><use href="#i-hop"/></svg></span>Feel</div>
+        <div>
+          <div class="chips"><span class="chip hl">Own Quake-style movement</span><span class="chip hl">Rapier (WASM)</span></div>
+          <p>Fixed 60 Hz tick. Rapier's kinematic character controller handles collision: capsule, wall slides, steps, slopes.</p>
+        </div>
+      </div>
+      <div class="panel layer">
+        <div class="lname"><span class="dot" style="--c: var(--orange)"><svg class="ico-s"><use href="#i-mesh"/></svg></span>Netcode</div>
+        <div>
+          <div class="chips"><span class="chip hl">WebRTC</span><span class="chip">Trystero</span><span class="chip">Self-hosted TURN</span></div>
+          <p>Peer-to-peer data channels. A TURN relay on my own server (lmartins18.com) for strict networks.</p>
+        </div>
+      </div>
+      <div class="panel layer">
+        <div class="lname"><span class="dot" style="--c: var(--steel)"><svg class="ico-s"><use href="#i-cube"/></svg></span>Build</div>
+        <div>
+          <div class="chips"><span class="chip hl">TypeScript</span><span class="chip">Vite</span><span class="chip">Vitest</span></div>
+          <p>Simulation code has no DOM, so the movement math is unit-testable.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel budget">
+      <h5>Performance targets</h5>
+      <div class="stat"><div class="num">60 fps</div><div class="lbl">on integrated laptop graphics at 1080p</div></div>
+      <div class="stat"><div class="num">&lt; 5 MB</div><div class="lbl">first load</div></div>
+      <div class="stat"><div class="num">&lt; 150</div><div class="lbl">draw calls per frame</div></div>
+      <div class="stat"><div class="num">0</div><div class="lbl">game servers to pay for</div></div>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <ul>
+      <li><b>~0:45.</b> Three.js renders; low-poly so it runs on phones.</li>
+      <li>Movement is my own code (Quake-style accelerate, friction, air strafing). <b>Rapier only does collision</b>, via its kinematic character controller.</li>
+      <li>Fixed 60 Hz simulation, rendering interpolated, so physics is identical at any frame rate.</li>
+      <li>Netcode: WebRTC through Trystero, plus my own TURN relay.</li>
+      <li>TypeScript + Vite; Vitest on the simulation code.</li>
+    </ul>
+  </aside>
+</section>
+
+<!-- ==========================================================
+     7 · How multiplayer works
+     ========================================================== -->
+<section class="slide s-net" data-title="How multiplayer works">
+  <div class="kicker"><span class="dot" style="--c: var(--orange)"><svg class="ico-s"><use href="#i-flake"/></svg></span>How multiplayer works</div>
+  <h2 class="title">No game server. <span class="i">Just players.</span></h2>
+
+  <div class="cols">
+    <div class="net-diagram">
+      <svg viewBox="0 0 1010 650" aria-label="Diagram: three players connected directly to each other, a fourth player behind a strict NAT connected through a TURN relay">
+        <!-- direct peer-to-peer mesh -->
+        <g stroke="#8fe1f4" stroke-width="6" stroke-linecap="round">
+          <line x1="150" y1="170" x2="520" y2="120"/>
+          <line x1="150" y1="170" x2="330" y2="470"/>
+          <line x1="520" y1="120" x2="330" y2="470"/>
+        </g>
+        <!-- relayed links via TURN -->
+        <g stroke="#fccb05" stroke-width="5" stroke-dasharray="14 12" stroke-linecap="round" fill="none">
+          <line x1="790" y1="300" x2="150" y2="170"/>
+          <line x1="790" y1="300" x2="520" y2="120"/>
+          <line x1="790" y1="300" x2="330" y2="470"/>
+          <line x1="840" y1="352" x2="840" y2="488"/>
+        </g>
+
+        <!-- peers -->
+        <g>
+          <circle cx="150" cy="170" r="74" fill="#00adcf" stroke="#0a1a31" stroke-width="6"/>
+          <use href="#c-penguin" x="96" y="104" width="108" height="130"/>
+          <circle cx="520" cy="120" r="74" fill="#1e429b" stroke="#0a1a31" stroke-width="6"/>
+          <use href="#c-bear" x="466" y="54" width="108" height="130"/>
+          <circle cx="330" cy="470" r="74" fill="#029347" stroke="#0a1a31" stroke-width="6"/>
+          <use href="#c-snowman" x="276" y="404" width="108" height="130"/>
+        </g>
+
+        <!-- host badge -->
+        <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700">
+          <rect x="370" y="380" width="104" height="40" rx="20" fill="#fccb05"/>
+          <text x="422" y="408" font-size="24" text-anchor="middle" fill="#14161c" letter-spacing="2">HOST</text>
+        </g>
+
+        <!-- TURN relay box -->
+        <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700">
+          <rect x="700" y="248" width="280" height="104" rx="18" fill="#10213a" stroke="#fccb05" stroke-width="4"/>
+          <text x="840" y="292" font-size="34" text-anchor="middle" fill="#fccb05">TURN RELAY</text>
+          <text x="840" y="328" font-size="22" text-anchor="middle" fill="#b4cbe0" letter-spacing="1">lmartins18.com</text>
+        </g>
+
+        <!-- strict NAT wall -->
+        <g>
+          <rect x="770" y="404" width="140" height="26" rx="4" fill="#ee372f"/>
+          <path d="M770 417 H910 M805 404 V417 M845 404 V417 M885 404 V417 M790 417 V430 M825 417 V430 M865 417 V430" stroke="#9e211b" stroke-width="3"/>
+          <text x="756" y="425" text-anchor="end" font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="22" fill="#ff8a8b" letter-spacing="1">STRICT NAT</text>
+        </g>
+
+        <!-- player on a phone behind strict NAT -->
+        <g>
+          <circle cx="840" cy="560" r="74" fill="#ac4298" stroke="#0a1a31" stroke-width="6"/>
+          <rect x="812" y="510" width="56" height="98" rx="10" fill="#14161c" stroke="#f3f8fc" stroke-width="4"/>
+          <rect x="819" y="522" width="42" height="72" rx="3" fill="#cfe3f2"/>
+          <use href="#c-ball" x="829" y="546" width="22" height="22"/>
+        </g>
+
+        <!-- labels -->
+        <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="24" fill="#f3f8fc" text-anchor="middle">
+          <text x="150" y="278">PLAYER</text>
+          <text x="520" y="228">PLAYER</text>
+          <text x="330" y="578">PLAYER</text>
+          <text x="690" y="566" text-anchor="end">PHONE ON A</text>
+          <text x="690" y="594" text-anchor="end">STRICT NETWORK</text>
+        </g>
+        <text x="338" y="124" transform="rotate(-7.7 338 124)" font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="22" fill="#8fe1f4" text-anchor="middle" letter-spacing="1">DIRECT · WEBRTC</text>
+
+        <!-- legend -->
+        <g font-family="Geist, system-ui, sans-serif" font-size="23" fill="#b4cbe0">
+          <line x1="20" y1="632" x2="70" y2="632" stroke="#8fe1f4" stroke-width="6" stroke-linecap="round"/>
+          <text x="84" y="640">Direct peer-to-peer</text>
+          <line x1="330" y1="632" x2="380" y2="632" stroke="#fccb05" stroke-width="5" stroke-dasharray="14 12" stroke-linecap="round"/>
+          <text x="394" y="640">Relayed (fallback only)</text>
+        </g>
+      </svg>
+    </div>
+
+    <div class="net-side">
+      <div class="panel net-card">
+        <h5>Two channels per peer</h5>
+        <div class="line"><span>Fast</span><span class="muted">Positions ~30×/s. A lost packet is skipped, never waited for.</span></div>
+        <div class="line"><span>Reliable</span><span class="muted">Hits, freezes, pickups, chat, match state.</span></div>
+      </div>
+      <div class="panel net-card">
+        <h5>Who decides what</h5>
+        <div class="line"><span>You</span><span class="muted">Your own movement. Instant response.</span></div>
+        <div class="line"><span>Thrower</span><span class="muted">Hits. What you see is what you hit.</span></div>
+        <div class="line"><span>Host</span><span class="muted">Score, pickups, timer, bots. Leaves? Next player takes over.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <aside class="notes">
+    <ul>
+      <li><b>~1:00.</b> No game server: browsers connect straight to each other (full mesh, fine up to ~8 players).</li>
+      <li>Trystero handles finding peers and setting up WebRTC.</li>
+      <li>Two channels: fast and lossy for positions, reliable for events like hits and freezes.</li>
+      <li>Trust model for party games with friends: you own your movement, the thrower decides hits, one player hosts the score.</li>
+      <li>Some networks block direct connections, so those players go through <b>my own TURN relay</b> on lmartins18.com.</li>
+    </ul>
+  </aside>
+</section>
+
+<!-- ==========================================================
+     8 · What's next
+     ========================================================== -->
+<section class="slide s-next" data-title="What's next">
+  <div class="kicker"><span class="dot" style="--c: var(--lime)"><svg class="ico-s"><use href="#i-flake"/></svg></span>What’s next</div>
+  <h2 class="title">Next stops.</h2>
+
+  <div class="metro">
+    <svg class="track" viewBox="0 0 1728 560" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="40" y1="280" x2="1688" y2="280" stroke="#8fe1f4" stroke-width="18" stroke-linecap="round"/>
+      <line x1="40" y1="280" x2="1688" y2="280" stroke="#ffffff" stroke-width="4" stroke-dasharray="2 18" stroke-linecap="round" opacity="0.6"/>
+    </svg>
+    <!-- stations are positioned by JS-free inline styles: left = station x -->
+    <div class="stop up here" style="left: 110px"><h4>Hackathon build</h4><p>You are here</p></div>
+    <div class="stop down" style="left: 360px"><h4>Online matches</h4><p>Room links, peer-to-peer, TURN fallback</p></div>
+    <div class="stop up" style="left: 610px"><h4>Fighter abilities</h4><p>Belly Slide, Ground Slam, Pack It On</p></div>
+    <div class="stop down" style="left: 860px"><h4>The arsenal</h4><p>Slushgun, Flurry, Icicle Lance, Avalanche Launcher, Snow Bomb</p></div>
+    <div class="stop up" style="left: 1110px"><h4>Touch controls</h4><p>On-screen joystick and buttons for phones</p></div>
+    <div class="stop down" style="left: 1360px"><h4><svg class="helmet-ico" viewBox="46 0 108 46" aria-hidden="true"><use href="#c-helmet" width="200" height="240"/></svg>Unlocks &amp; cosmetics</h4><p>Viking helmet “Berserker” set, scarves, golden snowballs</p></div>
+    <div class="stop up" style="left: 1610px"><h4>Maps &amp; modes</h4><p>Frozen Lake, Ski Lodge, Capture the Carrot</p></div>
+
+    <svg class="track" viewBox="0 0 1728 560" aria-hidden="true">
+      <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="30" text-anchor="middle">
+        <circle cx="110" cy="280" r="42" fill="#fccb05" stroke="#0a1a31" stroke-width="6"/>
+        <circle cx="110" cy="280" r="54" fill="none" stroke="#fccb05" stroke-width="3" opacity="0.5"/>
+        <text x="110" y="291" fill="#14161c">★</text>
+        <circle cx="360" cy="280" r="36" fill="#00adcf" stroke="#0a1a31" stroke-width="6"/><text x="360" y="291" fill="#fff">1</text>
+        <circle cx="610" cy="280" r="36" fill="#029347" stroke="#0a1a31" stroke-width="6"/><text x="610" y="291" fill="#fff">2</text>
+        <circle cx="860" cy="280" r="36" fill="#1e429b" stroke="#0a1a31" stroke-width="6"/><text x="860" y="291" fill="#fff">3</text>
+        <circle cx="1110" cy="280" r="36" fill="#f26423" stroke="#0a1a31" stroke-width="6"/><text x="1110" y="291" fill="#fff">4</text>
+        <circle cx="1360" cy="280" r="36" fill="#ac4298" stroke="#0a1a31" stroke-width="6"/><text x="1360" y="291" fill="#fff">5</text>
+        <circle cx="1610" cy="280" r="36" fill="#996632" stroke="#0a1a31" stroke-width="6"/><text x="1610" y="291" fill="#fff">6</text>
+      </g>
+    </svg>
+  </div>
+
+  <div class="also">
+    <b>Also on the line:</b> bots for solo practice <span class="sep">·</span> power-ups like Brr-zerk (triple damage) <span class="sep">·</span> a UT-style announcer: “First Frost!”
+  </div>
+
+  <aside class="notes">
+    <ul>
+      <li><b>~0:30.</b> Quick ride down the line; don't read every stop.</li>
+      <li>Next up is online matches, then fighter abilities and the weapons.</li>
+      <li>Phones are a priority: on-screen controls.</li>
+      <li>Fun ones: the Viking helmet “Berserker” set, Capture the Carrot (steal the snowman's nose).</li>
+      <li>Update the “You are here” stop to match what's working today.</li>
+    </ul>
+  </aside>
+</section>
+
+<!-- ==========================================================
+     9 · Thanks / links
+     ========================================================== -->
+<section class="slide s-thanks" data-title="Thanks">
+  <div class="kicker"><span class="dot" style="--c: var(--yellow)" data-dark><svg class="ico-s"><use href="#i-flake"/></svg></span>Thanks for watching</div>
+  <div class="big">Stay <span class="i">frosty.</span></div>
+  <p class="thx">Thank you, <b>PVD Code &amp; Coffee</b>!</p>
+
+  <div class="links">
+    <div><a class="play-btn" data-play-link target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-play"/></svg><span data-play-text>Play</span></a></div>
+    <a class="repo-link" data-repo-link target="_blank" rel="noopener"><svg aria-hidden="true" viewBox="0 0 16 16"><use href="#i-github"/></svg><span data-repo-text></span></a>
+    <a class="site-link" href="https://lmartins18.com" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c3 3.2 3 15.8 0 19M12 2.5c-3 3.2-3 15.8 0 19"/></svg>lmartins18.com</a>
+  </div>
+
+  <div class="qr"><svg viewBox="0 0 37 37" shape-rendering="crispEdges" role="img" aria-label="QR code to the GitHub repo"><use href="#qr-repo"/></svg></div>
+  <div class="qr-label">Scan for the repo</div>
+
+  <svg class="hero-art" viewBox="0 0 600 700" aria-hidden="true">
+    <circle cx="300" cy="400" r="280" fill="rgba(30,66,155,0.35)"/>
+    <circle cx="300" cy="400" r="232" fill="none" stroke="rgba(143,225,244,0.18)" stroke-width="2"/>
+    <path d="M0 668 Q120 640 260 656 T600 650 V700 H0 Z" fill="#dbe9f4"/>
+    <use href="#c-bear" x="330" y="360" width="260" height="312"/>
+    <use href="#c-snowman" x="120" y="200" width="340" height="408"/>
+    <use href="#c-helmet" x="120" y="200" width="340" height="408"/>
+    <use href="#c-penguin" x="20" y="430" width="200" height="240"/>
+  </svg>
+  <aside class="notes">
+    <ul>
+      <li><b>~0:15.</b> Thanks to the organizers and everyone here.</li>
+      <li>Scan the QR for the repo; play link is on screen.</li>
+      <li>Happy to take questions, or a snowball.</li>
+    </ul>
+  </aside>
+</section>
+
+</main>
+
+<div id="notes-panel" aria-live="polite">
+  <div class="n-body"></div>
+  <div class="n-meta"><div class="clock">00:00</div><div class="pos"></div><div class="next"></div></div>
+</div>
+<div id="hint">← → or space · F fullscreen · N notes · B blank</div>
+<div id="blank"></div>
+
+<script>
+/* =================================================================
+   PLACEHOLDER: public play link. The game isn't deployed yet.
+   Replace the string below with the real URL (one-line change).
+   While it still says "PLAY_URL_PLACEHOLDER", the deck shows a
+   dashed "play link coming soon" button instead of a link.
+   ================================================================= */
+const PLAY_URL = "PLAY_URL_PLACEHOLDER";
+const REPO_URL = "https://github.com/lmartins18/brr-zerker";
+
+(function () {
+  "use strict";
+
+  const STAGE_W = 1920, STAGE_H = 1080;
+  const params = new URLSearchParams(location.search);
+  const stage = document.getElementById("stage");
+  const slides = Array.from(document.querySelectorAll(".slide"));
+  const total = slides.length;
+  let current = 0;
+
+  /* ---------- scale the 16:9 stage to fit the window ---------- */
+  function fit() {
+    const s = Math.min(window.innerWidth / STAGE_W, window.innerHeight / STAGE_H);
+    stage.style.transform = "translate(-50%, -50%) scale(" + s + ")";
+  }
+  window.addEventListener("resize", fit);
+  fit();
+
+  /* ---------- links + placeholders ---------- */
+  const pretty = (u) => u.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const playReady = PLAY_URL && PLAY_URL !== "PLAY_URL_PLACEHOLDER";
+  document.querySelectorAll("[data-play-link]").forEach((a) => {
+    const label = a.querySelector("[data-play-text]");
+    if (playReady) {
+      a.href = PLAY_URL;
+      label.textContent = pretty(PLAY_URL);
+    } else {
+      a.removeAttribute("href");
+      a.classList.add("placeholder");
+      a.title = "Set PLAY_URL at the top of the script";
+      label.textContent = "Play link coming soon";
+    }
+  });
+  document.querySelectorAll("[data-repo-link]").forEach((a) => {
+    a.href = REPO_URL;
+    a.querySelector("[data-repo-text]").textContent = pretty(REPO_URL);
+  });
+  document.querySelectorAll(".dot[data-dark]").forEach((d) => d.classList.add("dark-text"));
+
+  /* ---------- gameplay image: try png, then gif, else keep illustration ---------- */
+  const shot = document.getElementById("gameplay-shot");
+  const shotImg = shot.querySelector("img");
+  const srcs = (shotImg.dataset.srcs || "").split(/\s+/).filter(Boolean);
+  let srcIdx = 0;
+  shotImg.addEventListener("load", () => shot.classList.add("loaded"));
+  shotImg.addEventListener("error", () => {
+    srcIdx++;
+    if (srcIdx < srcs.length) shotImg.src = srcs[srcIdx];
+  });
+  if (srcs.length) shotImg.src = srcs[0];
+
+  /* ---------- footer (brand + folio) on interior slides ---------- */
+  slides.forEach((s, i) => {
+    if (i === 0) return;
+    const f = document.createElement("div");
+    f.className = "footer";
+    f.innerHTML =
+      '<div class="brand"><img src="assets/pvd-code-coffee-logo.svg" alt="Code &amp; Coffee"><span>Winter Hackathon 2026</span></div>' +
+      '<div class="folio"><span class="dot">' + (i + 1) + "</span>/ " + total + "</div>";
+    s.appendChild(f);
+  });
+
+  /* ---------- notes panel + talk clock ---------- */
+  const notesPanel = document.getElementById("notes-panel");
+  const nBody = notesPanel.querySelector(".n-body");
+  const nPos = notesPanel.querySelector(".pos");
+  const nNext = notesPanel.querySelector(".next");
+  const nClock = notesPanel.querySelector(".clock");
+  let startedAt = null;
+
+  function renderNotes() {
+    const n = slides[current].querySelector(".notes");
+    nBody.innerHTML = n ? n.innerHTML : "<p>(no notes)</p>";
+    nPos.textContent = "Slide " + (current + 1) + " / " + total + " · " + (slides[current].dataset.title || "");
+    const nx = slides[current + 1];
+    nNext.textContent = nx ? "Next: " + (nx.dataset.title || "") : "Last slide";
+  }
+  function tick() {
+    if (!startedAt) { nClock.textContent = "00:00"; return; }
+    const s = Math.floor((Date.now() - startedAt) / 1000);
+    nClock.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+  }
+  setInterval(tick, 1000);
+
+  /* ---------- navigation ---------- */
+  function show(n) {
+    n = Math.max(0, Math.min(total - 1, n));
+    if (n !== current && startedAt === null) startedAt = Date.now();
+    slides[current].classList.remove("active");
+    slides[n].classList.add("active");
+    slides.forEach((s, i) => s.setAttribute("aria-hidden", i === n ? "false" : "true"));
+    current = n;
+    renderNotes();
+    const h = "#" + (n + 1);
+    if (location.hash !== h) {
+      try { history.replaceState(null, "", h); } catch (e) { /* some file:// setups block this; harmless */ }
+    }
+  }
+
+  const fromHash = parseInt((location.hash || "").slice(1), 10);
+  slides[0].classList.add("active");
+  show(fromHash >= 1 && fromHash <= total ? fromHash - 1 : 0);
+  requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("no-anim")));
+
+  window.addEventListener("hashchange", () => {
+    const h = parseInt((location.hash || "").slice(1), 10);
+    if (h >= 1 && h <= total && h - 1 !== current) show(h - 1);
+  });
+
+  /* Fullscreen: standard API with the webkit-prefixed fallback for older Safari */
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+  function toggleFullscreen() {
+    const el = document.documentElement;
+    try {
+      if (!isFullscreen()) {
+        if (el.requestFullscreen) {
+          const p = el.requestFullscreen();
+          if (p && p.catch) p.catch(() => {});
+        } else if (el.webkitRequestFullscreen) {
+          el.webkitRequestFullscreen();
+        }
+      } else if (document.exitFullscreen) {
+        const p = document.exitFullscreen();
+        if (p && p.catch) p.catch(() => {});
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
+    } catch (err) { /* fullscreen not allowed here; ignore */ }
+  }
+  document.addEventListener("fullscreenchange", fit);
+  document.addEventListener("webkitfullscreenchange", fit);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (document.body.classList.contains("blank") && k !== "b" && k !== "B" && k !== ".") {
+      document.body.classList.remove("blank");
+    }
+    if (k === "ArrowRight" || k === "ArrowDown" || k === "PageDown" || (k === " " && !e.shiftKey) || k === "Enter") {
+      e.preventDefault(); show(current + 1);
+    } else if (k === "ArrowLeft" || k === "ArrowUp" || k === "PageUp" || (k === " " && e.shiftKey) || k === "Backspace") {
+      e.preventDefault(); show(current - 1);
+    } else if (k === "Home") {
+      e.preventDefault(); show(0);
+    } else if (k === "End") {
+      e.preventDefault(); show(total - 1);
+    } else if (k === "f" || k === "F") {
+      e.preventDefault(); toggleFullscreen();
+    } else if (k === "n" || k === "N") {
+      e.preventDefault(); document.body.classList.toggle("show-notes");
+    } else if (k === "b" || k === "B" || k === ".") {
+      e.preventDefault(); document.body.classList.toggle("blank");
+    }
+    hideHintSoon();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("a[href], button, #notes-panel")) return;
+    if (document.body.classList.contains("blank")) { document.body.classList.remove("blank"); return; }
+    if (e.clientX < window.innerWidth * 0.2) show(current - 1);
+    else show(current + 1);
+  });
+
+  /* ---------- key hint fades out ---------- */
+  const hint = document.getElementById("hint");
+  let hintTimer = setTimeout(() => hint.classList.add("gone"), 4000);
+  function hideHintSoon() { clearTimeout(hintTimer); hint.classList.add("gone"); }
+
+  if (params.has("notes")) document.body.classList.add("show-notes");
+  if (params.has("still")) hint.classList.add("gone");
+
+  /* ---------- falling snow (one small canvas, paused when hidden) ---------- */
+  const canvas = document.getElementById("snow");
+  const ctx = canvas.getContext("2d");
+  const still = params.has("still") || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 0, H = 0, flakes = [], last = 0;
+
+  function makeFlake(randomY) {
+    const r = 0.8 + Math.pow(Math.random(), 2.2) * 3.2;
+    return {
+      x: Math.random() * W,
+      y: randomY ? Math.random() * H : -10,
+      r: r,
+      vy: 18 + r * 16 + Math.random() * 12,
+      sway: 10 + Math.random() * 26,
+      phase: Math.random() * Math.PI * 2,
+      a: 0.35 + Math.random() * 0.5
+    };
+  }
+  function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const count = Math.round(Math.min(170, (W * H) / 11000));
+    flakes = Array.from({ length: count }, () => makeFlake(true));
+    if (still) draw(0);
+  }
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = "#ffffff";
+    for (const f of flakes) {
+      ctx.globalAlpha = f.a;
+      ctx.beginPath();
+      ctx.arc(f.x + Math.sin(t / 1600 + f.phase) * f.sway, f.y, f.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+  function frame(t) {
+    const dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    for (const f of flakes) {
+      f.y += f.vy * dt;
+      f.x += 6 * dt; /* light breeze */
+      if (f.y > H + 10) { Object.assign(f, makeFlake(false)); }
+      if (f.x > W + 30) f.x = -30;
+    }
+    draw(t);
+    if (!document.hidden) requestAnimationFrame(frame);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+  if (!still) {
+    requestAnimationFrame(frame);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) { last = performance.now(); requestAnimationFrame(frame); }
+    });
+  }
+})();
+</script>
+</body>
+</html>

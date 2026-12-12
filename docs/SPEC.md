@@ -209,7 +209,7 @@ All devices map to the same **actions**, so game code never reads raw keys.
 | Look | Mouse |
 | Jump | Space |
 | Dodge | Double-tap direction, or Shift + direction |
-| Crouch / slide | Ctrl or C |
+| Crouch / slide | C (not Ctrl: Ctrl+W closes the browser tab) |
 | Primary / alt fire | Left / right mouse |
 | Ability | E |
 | Weapons | 1–6, mouse wheel, Q = last weapon |

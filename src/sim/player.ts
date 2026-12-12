@@ -1,0 +1,177 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import { Vector3 } from 'three';
+import type { SpawnPoint } from '../content/maps/types';
+import type { Arena } from './arena';
+import { MOVE, PLAYER } from './constants';
+import type { InputFrame } from './input';
+import { accelerate, airAccelerate, applyFriction, wishDirection } from './pmove';
+
+const CAPSULE_HALF_HEIGHT = PLAYER.height / 2 - PLAYER.radius;
+const GROUND_NORMAL_Y = 0.7;
+const WALL_NORMAL_Y = 0.3;
+const SNAP_DISTANCE = 0.3;
+
+const wish = new Vector3();
+const dodgeDir = new Vector3();
+const normal = new Vector3();
+
+/** A player's body: Quake-style movement on top of Rapier's kinematic character controller. */
+export class Player {
+  /** Feet position. */
+  readonly position = new Vector3();
+  readonly velocity = new Vector3();
+  readonly collider: RAPIER.Collider;
+  yaw = 0;
+  pitch = 0;
+  grounded = false;
+  crouching = false;
+  sliding = false;
+  eyeHeight: number = PLAYER.eyeHeight;
+
+  private readonly arena: Arena;
+  private readonly controller: RAPIER.KinematicCharacterController;
+  private readonly wallNormal = new Vector3();
+  private sinceWallTouch = Infinity;
+  private dodgeCooldown = 0;
+  private slideTimer = 0;
+
+  constructor(arena: Arena, spawn: SpawnPoint) {
+    this.arena = arena;
+    this.collider = arena.world.createCollider(RAPIER.ColliderDesc.capsule(CAPSULE_HALF_HEIGHT, PLAYER.radius));
+    this.controller = arena.world.createCharacterController(0.02);
+    this.controller.enableAutostep(0.4, 0.2, false);
+    this.controller.setMaxSlopeClimbAngle((50 * Math.PI) / 180);
+    this.controller.setMinSlopeSlideAngle((50 * Math.PI) / 180);
+    this.respawn(spawn);
+  }
+
+  respawn(spawn: SpawnPoint) {
+    this.position.set(...spawn.pos);
+    this.velocity.set(0, 0, 0);
+    this.yaw = spawn.yaw;
+    this.pitch = 0;
+    this.grounded = false;
+    this.syncCollider();
+  }
+
+  eye(out: Vector3): Vector3 {
+    return out.set(this.position.x, this.position.y + this.eyeHeight, this.position.z);
+  }
+
+  tick(input: InputFrame, dt: number) {
+    const velocity = this.velocity;
+    this.yaw = input.yaw;
+    this.pitch = input.pitch;
+    this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
+    this.slideTimer = Math.max(0, this.slideTimer - dt);
+    this.sinceWallTouch += dt;
+
+    const strength = wishDirection(input.moveX, input.moveZ, this.yaw, wish);
+    const horizontalSpeed = Math.hypot(velocity.x, velocity.z);
+    if (input.crouch && !this.crouching && this.grounded && horizontalSpeed > MOVE.slideMinSpeed) {
+      this.slideTimer = MOVE.slideTime;
+    }
+    this.crouching = input.crouch;
+    if (!this.crouching) this.slideTimer = 0;
+    this.sliding = this.slideTimer > 0;
+
+    // Leaving the ground this tick skips friction, which is what lets bunny hopping keep its speed
+    let leftGround = false;
+    if (this.grounded && input.jump) {
+      velocity.y = MOVE.jumpSpeed;
+      leftGround = true;
+    }
+    if (input.dodge && this.tryDodge(input.dodge)) leftGround = true;
+    const pad = this.arena.jumpPadAt(this.position);
+    if (pad) {
+      velocity.set(...pad.launch);
+      leftGround = true;
+    }
+
+    if (this.grounded && !leftGround) {
+      const onIce = this.arena.isOnIce(this.position);
+      applyFriction(velocity, this.sliding ? MOVE.slideFriction : onIce ? MOVE.iceFriction : MOVE.friction, dt);
+      if (!this.sliding) {
+        const maxSpeed = this.crouching ? MOVE.crouchSpeed : MOVE.runSpeed;
+        accelerate(velocity, wish, maxSpeed * strength, onIce ? MOVE.iceAccel : MOVE.groundAccel, dt);
+      }
+    } else {
+      airAccelerate(velocity, wish, MOVE.runSpeed * strength, dt);
+    }
+    velocity.y -= MOVE.gravity * dt;
+
+    this.move(dt, leftGround);
+
+    const targetEye = this.crouching ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight;
+    const eyeStep = PLAYER.eyeSpeed * dt;
+    this.eyeHeight += Math.max(-eyeStep, Math.min(eyeStep, targetEye - this.eyeHeight));
+
+    if (this.position.y < this.arena.map.killY) this.respawn(this.arena.map.spawns[0]);
+  }
+
+  /** UT-style dodge: a burst in the given local direction, from the ground or off a wall touched just before. */
+  private tryDodge(local: { x: number; z: number }): boolean {
+    if (this.dodgeCooldown > 0) return false;
+    if (wishDirection(local.x, local.z, this.yaw, dodgeDir) === 0) return false;
+    const wallDodge =
+      !this.grounded && this.sinceWallTouch < MOVE.wallDodgeWindow && dodgeDir.dot(this.wallNormal) > 0.3;
+    if (!this.grounded && !wallDodge) return false;
+
+    // Never slow down a player already moving faster in the dodge direction
+    const speed = Math.max(MOVE.dodgeSpeed, dodgeDir.x * this.velocity.x + dodgeDir.z * this.velocity.z);
+    this.velocity.x = dodgeDir.x * speed;
+    this.velocity.z = dodgeDir.z * speed;
+    this.velocity.y = Math.max(this.velocity.y, MOVE.dodgeUpSpeed);
+    this.dodgeCooldown = MOVE.dodgeCooldown;
+    return true;
+  }
+
+  private move(dt: number, leftGround: boolean) {
+    const velocity = this.velocity;
+    const wasGrounded = this.grounded;
+    const desired = { x: velocity.x * dt, y: velocity.y * dt, z: velocity.z * dt };
+    this.controller.computeColliderMovement(this.collider, desired);
+    const moved = this.controller.computedMovement();
+    this.position.x += moved.x;
+    this.position.y += moved.y;
+    this.position.z += moved.z;
+    this.syncCollider();
+
+    // Drop the part of the velocity that pushed into what we hit, so running along a wall keeps its speed
+    // (Quake's PM_ClipVelocity). Wall hits that didn't block us, like stepping up a ledge, are ignored.
+    const blockedHorizontally = Math.hypot(moved.x, moved.z) < Math.hypot(desired.x, desired.z) * 0.95;
+    for (let i = 0; i < this.controller.numComputedCollisions(); i++) {
+      const hit = this.controller.computedCollision(i);
+      if (!hit) continue;
+      normal.set(hit.normal1.x, hit.normal1.y, hit.normal1.z);
+      if (normal.y > GROUND_NORMAL_Y) {
+        if (velocity.y < 0) velocity.y = 0;
+        continue;
+      }
+      if (Math.abs(normal.y) < WALL_NORMAL_Y) {
+        this.wallNormal.copy(normal);
+        this.sinceWallTouch = 0;
+        if (!blockedHorizontally) continue;
+      }
+      const into = velocity.dot(normal);
+      if (into < 0) velocity.addScaledVector(normal, -into);
+    }
+
+    this.grounded = !leftGround && this.controller.computedGrounded();
+    if (wasGrounded && !leftGround && !this.grounded && velocity.y <= 0) this.snapToGround();
+    if (this.grounded && velocity.y < 0) velocity.y = 0;
+  }
+
+  /** Keep contact when running down ramps. Rapier's built-in snap let a resting player sink into the floor. */
+  private snapToGround() {
+    this.controller.computeColliderMovement(this.collider, { x: 0, y: -SNAP_DISTANCE, z: 0 });
+    if (!this.controller.computedGrounded()) return;
+    this.position.y += this.controller.computedMovement().y;
+    this.syncCollider();
+    this.grounded = true;
+  }
+
+  private syncCollider() {
+    this.collider.setTranslation({ x: this.position.x, y: this.position.y + PLAYER.height / 2, z: this.position.z });
+  }
+}

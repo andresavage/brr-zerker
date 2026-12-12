@@ -4,20 +4,84 @@ body {
   height: 100%;
   overflow: hidden;
   background: #cfe3f2;
+  font-family: system-ui, sans-serif;
 }
 
 canvas {
   display: block;
 }
 
-#hint {
+#hud {
   position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  font: 14px system-ui, sans-serif;
-  color: #33475b;
-  opacity: 0.7;
+  inset: 0;
   pointer-events: none;
   user-select: none;
+  color: #1d3346;
+}
+
+#crosshair {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #1d3346;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8);
+}
+
+#speed {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+#fps {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  font-size: 13px;
+  opacity: 0.6;
+  font-variant-numeric: tabular-nums;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  text-align: center;
+  background: rgba(16, 36, 56, 0.55);
+  color: #fff;
+  pointer-events: none;
+}
+
+#overlay[hidden] {
+  display: none;
+}
+
+#overlay h1 {
+  margin: 0 0 8px;
+  font-size: clamp(40px, 8vw, 80px);
+  letter-spacing: 0.02em;
+}
+
+#overlay .cta {
+  margin: 0 0 16px;
+  font-size: 22px;
+}
+
+#overlay .keys {
+  max-width: 640px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  opacity: 0.85;
 }
