@@ -1,7 +1,9 @@
-// Synthesized sound effects: oscillators, filtered noise and envelopes, so there are no audio files to load.
+// Synthesized sound effects: oscillators, filtered noise and envelopes, so there are no audio files to load
+// (except the announcer's short voice clips, preloaded once audio is unlocked).
 // Nothing plays until unlock() runs from a user gesture (Safari requires that), and every call is a quiet
 // no-op when Web Audio is missing, suspended or muted.
 
+import { ANNOUNCER_CLIPS, announcerClip, announcerClipUrl } from './announcer'; // [streaks]
 import {
   distanceGain,
   landingGain,
@@ -27,10 +29,11 @@ const MIN_GAIN = 0.02;
 const DEFAULT_VOLUME = 0.7;
 /** Hits closer together than this (s) count as a streak, and each one sounds a little higher. */
 const STREAK_WINDOW = 1.5;
-/** [streaks] Announcer: a deep, slow, dramatic voice, preferring these (macOS/iOS, Chrome, Windows) when present. */
-const ANNOUNCER_VOICES = ['Daniel', 'Arthur', 'Aaron', 'Google UK English Male', 'Microsoft Guy', 'Microsoft Ryan', 'Microsoft David', 'Alex', 'Fred'];
-const ANNOUNCER_RATE = 0.85;
-const ANNOUNCER_PITCH = 0.6;
+/** [streaks] Announcer clip level, and how far the other sounds duck while it talks. */
+const ANNOUNCER_GAIN = 0.9;
+const DUCK = 0.6;
+/** [streaks] Fade (s) when the announcer is cut off. */
+const ANNOUNCER_FADE = 0.06;
 
 type Ctx = AudioContext;
 
@@ -54,6 +57,8 @@ export class Sfx {
 
   private ctx: Ctx | null = null;
   private master: GainNode | null = null;
+  /** Every sound but the announcer goes through this, so the announcer can duck them. */
+  private bus: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private voices = 0;
   private _muted = readSetting(storage, MUTED_KEY) === '1';
@@ -62,10 +67,9 @@ export class Sfx {
   private lastPad = -Infinity;
   private lastHit = -Infinity;
   private streak = 0;
-  /** [streaks] The announcer voice, picked once the browser has loaded its voices (undefined: not picked yet). */
-  private announcerVoice: SpeechSynthesisVoice | null | undefined;
-  private speechTimer: ReturnType<typeof setTimeout> | undefined;
-  private speechPrimed = false;
+  /** [streaks] The announcer's decoded clips, by name, and the one playing. */
+  private readonly clips = new Map<string, AudioBuffer>();
+  private speaking: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   constructor() {
     if (typeof document === 'undefined') return;
@@ -108,6 +112,8 @@ export class Sfx {
         this.ctx = ctx;
         this.master = ctx.createGain();
         this.master.connect(ctx.destination);
+        this.bus = ctx.createGain();
+        this.bus.connect(this.master);
         this.applyVolume();
         this.noise = makeNoise(ctx);
         // Contexts get suspended again (Safari after a tab switch or a call); any later gesture resumes them
@@ -118,9 +124,9 @@ export class Sfx {
         silence.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
         silence.connect(ctx.destination);
         silence.start();
+        this.loadClips(ctx); // [streaks]
       }
       this.resume();
-      this.primeSpeech(); // [streaks]
     } catch {
       // No audio on this browser; the game plays silently
       this.ctx = null;
@@ -322,65 +328,72 @@ export class Sfx {
     if (L >= 5) this.tone(v, 'square', 220, 110, hit + 0.05, 0.9, 0.08, 0.02, 900); // the "zerk" growl
   }
 
-  /** The announcer says a phrase, replacing whatever it was saying. Silent when muted, locked or unsupported. */
+  /** The announcer says a phrase, replacing whatever it was saying. Silent when muted, locked or the clip is missing. */
   announce(phrase: string, delaySeconds = 0.12) {
     this.cancelAnnounce();
-    const speech = speechApi();
-    if (!speech || !this.ctx || this._muted || this._volume <= 0) return;
-    this.speechTimer = setTimeout(() => {
-      this.speechTimer = undefined;
-      try {
-        const utterance = new SpeechSynthesisUtterance(phrase);
-        const voice = this.pickAnnouncerVoice(speech);
-        if (voice) utterance.voice = voice;
-        utterance.lang = voice?.lang ?? 'en-US';
-        utterance.rate = ANNOUNCER_RATE;
-        utterance.pitch = ANNOUNCER_PITCH;
-        utterance.volume = Math.min(1, this._volume * 1.2);
-        speech.speak(utterance);
-      } catch {
-        // No voice on this browser; the stinger still played
-      }
-    }, delaySeconds * 1000);
-  }
-
-  /** Stop the announcer (a newer splash took over, or mute). */
-  cancelAnnounce() {
-    clearTimeout(this.speechTimer);
-    this.speechTimer = undefined;
+    const ctx = this.ctx;
+    const name = announcerClip(phrase);
+    const buffer = name ? this.clips.get(name) : undefined;
+    if (!ctx || !this.master || !buffer || this._muted || this._volume <= 0 || ctx.state !== 'running') return;
     try {
-      const speech = speechApi();
-      if (speech?.speaking || speech?.pending) speech.cancel();
+      const start = ctx.currentTime + delaySeconds;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = ANNOUNCER_GAIN;
+      source.connect(gain).connect(this.master);
+      const speaking = { source, gain };
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (this.speaking !== speaking) return;
+        this.speaking = null;
+        this.duck(false);
+      };
+      source.start(start);
+      this.speaking = speaking;
+      this.duck(true, start);
     } catch {
-      // ignore
+      // The stinger still played
     }
   }
 
-  private pickAnnouncerVoice(speech: SpeechSynthesis): SpeechSynthesisVoice | null {
-    if (this.announcerVoice !== undefined) return this.announcerVoice;
-    const voices = speech.getVoices().filter((v) => /^en/i.test(v.lang));
-    // Voices load asynchronously; until they do, use the default and look again next time
-    if (!voices.length) return null;
-    let pick: SpeechSynthesisVoice | undefined;
-    for (const name of ANNOUNCER_VOICES) if ((pick = voices.find((v) => v.name.includes(name)))) break;
-    pick ??= voices.find((v) => /\bmale\b/i.test(v.name)) ?? voices.find((v) => v.default) ?? voices[0];
-    this.announcerVoice = pick;
-    return pick;
+  /** Stop the announcer with a quick fade (a newer splash took over, or mute). */
+  cancelAnnounce() {
+    const ctx = this.ctx;
+    const speaking = this.speaking;
+    if (!ctx || !speaking) return;
+    this.speaking = null;
+    try {
+      const t = ctx.currentTime;
+      speaking.gain.gain.cancelScheduledValues(t);
+      speaking.gain.gain.setTargetAtTime(0, t, ANNOUNCER_FADE / 3);
+      speaking.source.stop(t + ANNOUNCER_FADE * 2);
+    } catch {
+      // Already stopped
+    }
+    this.duck(false);
   }
 
-  /** iOS only lets speech start after it has spoken inside a gesture: say nothing, silently, from unlock(). */
-  private primeSpeech() {
-    if (this.speechPrimed) return;
-    this.speechPrimed = true;
-    try {
-      const speech = speechApi();
-      if (!speech) return;
-      speech.addEventListener?.('voiceschanged', () => (this.announcerVoice = undefined));
-      const silent = new SpeechSynthesisUtterance(' ');
-      silent.volume = 0;
-      speech.speak(silent);
-    } catch {
-      // ignore
+  /** Lower the other sounds while the announcer talks, and bring them back after. */
+  private duck(on: boolean, at = this.now()) {
+    const gain = this.bus?.gain;
+    if (!gain) return;
+    gain.cancelScheduledValues(at);
+    gain.setTargetAtTime(on ? DUCK : 1, at, on ? 0.04 : 0.15);
+  }
+
+  /** Fetch and decode every announcer clip, once. Missing or undecodable clips are skipped quietly. */
+  private loadClips(ctx: Ctx) {
+    const base = typeof document !== 'undefined' ? document.baseURI : '';
+    for (const name of ANNOUNCER_CLIPS) {
+      fetch(announcerClipUrl(name, base))
+        .then((response) => (response.ok ? response.arrayBuffer() : null))
+        .then((data) => (data ? decode(ctx, data) : null))
+        .then((buffer) => {
+          if (buffer) this.clips.set(name, buffer);
+        })
+        .catch(() => {});
     }
   }
 
@@ -407,7 +420,7 @@ export class Sfx {
    */
   private voice(at: Point | undefined, gain: number, priority = false): Voice | null {
     const ctx = this.ctx;
-    const master = this.master;
+    const master = this.bus;
     if (!ctx || !master || !this.noise || this._muted || ctx.state !== 'running') return null;
     if (this.voices >= MAX_VOICES + (priority ? PRIORITY_HEADROOM : 0)) return null;
     let pan = 0;
@@ -524,14 +537,12 @@ function makeNoise(ctx: Ctx): AudioBuffer {
   return buffer;
 }
 
-function speechApi(): SpeechSynthesis | null {
-  try {
-    return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
-      ? window.speechSynthesis
-      : null;
-  } catch {
-    return null;
-  }
+/** decodeAudioData that works with both the callback-only (older Safari) and promise forms. */
+function decode(ctx: Ctx, data: ArrayBuffer): Promise<AudioBuffer> {
+  return new Promise((resolve, reject) => {
+    const result = ctx.decodeAudioData(data, resolve, reject) as Promise<AudioBuffer> | undefined;
+    result?.catch?.(() => {}); // the callback already rejected; don't leave an unhandled rejection
+  });
 }
 
 function clampVolume(value: number) {
