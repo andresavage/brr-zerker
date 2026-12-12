@@ -234,12 +234,27 @@
     font-family: var(--din); font-weight: 700; font-size: 24px; letter-spacing: 0.1em; text-transform: uppercase;
     padding: 8px 16px 6px; border-radius: 999px;
   }
-  .grow { height: 250px; margin: -6px -10px 14px; }
-  .grow svg { width: 100%; height: 100%; }
+  .fighter-col { display: flex; flex-direction: column; gap: 18px; }
+  .fighter-col .fighter.star { padding: 22px 28px 22px; }
+  .grow { margin: -4px -8px 12px; }
+  .grow svg { width: 100%; height: auto; display: block; }
   .star-body ul { list-style: none; margin-top: 14px; }
   .star-body li { font-size: 26px; line-height: 1.3; padding-left: 34px; position: relative; margin-bottom: 8px; }
   .star-body li::before { content: "❄"; position: absolute; left: 0; top: 0; color: var(--ice); font-size: 22px; }
   .star-body li b { color: var(--yellow); font-weight: 600; }
+  .star-body h3 { font-size: 46px; display: flex; align-items: baseline; gap: 16px; }
+  .star-body h3 .pass { font-size: 28px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--yellow); }
+  .star-body p { font-size: 26px; line-height: 1.36; color: var(--snow); margin-top: 10px; }
+  .star-body p b { color: var(--yellow); font-weight: 600; }
+  .stats { padding: 18px 28px 20px; }
+  .stats h5 { font-family: var(--din); font-weight: 700; font-size: 24px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ice); margin-bottom: 10px; }
+  .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 18px; }
+  .stat-grid div { display: flex; flex-direction: column; padding: 4px 0 6px; border-top: 1.5px solid var(--hair); }
+  .stat-grid b { font-family: var(--din); font-weight: 700; font-size: 27px; color: var(--snow); }
+  .stat-grid span { font-size: 23px; color: var(--frost); font-variant-numeric: tabular-nums; }
+  .stats .ab { margin-top: 12px; font-size: 25px; color: var(--frost); display: flex; align-items: center; gap: 12px; }
+  .stats .ab b { color: var(--snow); font-weight: 600; }
+  kbd { font-family: var(--din); font-weight: 700; font-size: 22px; color: #14161c; background: var(--snow); border-radius: 7px; padding: 3px 10px 1px; box-shadow: 0 3px 0 #8aa3b8; }
 
   /* ---------- 4 · how it plays ---------- */
   .moves { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 34px; }
@@ -303,8 +318,9 @@
   .shot .fallback { position: absolute; inset: 0; }
   .shot.loaded .fallback { display: none; }
   .shot .fallback svg { width: 100%; height: 100%; display: block; }
-  .flow { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 24px; }
-  .flow figure { position: relative; margin: 0; height: 236px; border-radius: 18px; overflow: hidden; border: 3px solid rgba(190, 235, 255, 0.45); background: #cfe3f2; }
+  .flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 20px; }
+  .flow figure { position: relative; margin: 0; height: 180px; border-radius: 16px; overflow: hidden; border: 3px solid rgba(190, 235, 255, 0.45); background: #cfe3f2; }
+  .flow .step { left: 10px; top: auto; bottom: 10px; font-size: 20px; padding: 6px 11px 4px; }
   .flow img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .step {
     position: absolute; left: 14px; top: 14px; z-index: 1;
@@ -317,9 +333,12 @@
   .shot-cap::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--ice); }
 
   /* ---------- 6 · tech stack ---------- */
-  .s-stack .cols { display: grid; grid-template-columns: 890px 1fr; gap: 34px; margin-top: 6px; }
-  .layers { display: flex; flex-direction: column; gap: 14px; }
-  .layer { display: grid; grid-template-columns: 252px 1fr; gap: 18px; align-items: center; padding: 18px 26px; }
+  .s-stack .cols { display: grid; grid-template-columns: 920px 1fr; gap: 30px; margin-top: 0; }
+  .layers { display: flex; flex-direction: column; gap: 11px; }
+  .layer { display: grid; grid-template-columns: 228px 1fr; gap: 14px; align-items: center; padding: 13px 24px; }
+  .acct { display: flex; align-items: center; gap: 14px; margin-top: 6px; font-size: 25px; color: var(--frost); }
+  .acct .ico-s { width: 30px; height: 30px; color: var(--ice); flex: none; }
+  .acct code { font-family: var(--mono); font-size: 0.92em; color: var(--snow); }
   .layer .lname { display: flex; align-items: center; gap: 16px; font-family: var(--din); font-weight: 700; font-size: 32px; letter-spacing: 0.1em; text-transform: uppercase; }
   .layer .lname .dot { width: 50px; height: 50px; font-size: 26px; }
   .layer .chips { margin-top: 0; }
@@ -335,7 +354,7 @@
 
   /* ---------- 7 · multiplayer ---------- */
   .s-net .cols { display: grid; grid-template-columns: 1010px 1fr; gap: 44px; margin-top: 2px; }
-  .net-diagram svg { width: 804px; height: 517px; display: block; margin-top: 20px; }
+  .net-diagram svg { width: 778px; height: 501px; display: block; margin-top: 10px; }
   .net-cap { margin-top: 14px; font-size: 28px; color: var(--frost); }
   .net-side { display: flex; flex-direction: column; gap: 14px; }
   .net-card { padding: 16px 26px; }
@@ -345,7 +364,7 @@
   .net-card .line .muted { color: var(--frost); }
 
   /* ---------- 8 · what's next ---------- */
-  .metro { position: relative; height: 480px; margin-top: -24px; }
+  .metro { position: relative; height: 420px; margin-top: -30px; }
   .metro svg.track { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .stop { position: absolute; width: 440px; transform: translateX(-50%); text-align: center; }
   .stop.up { bottom: calc(50% + 62px); }
@@ -357,7 +376,11 @@
   .built { margin-top: 4px; padding: 20px 28px 22px; border-color: rgba(252, 203, 5, 0.5); }
   .built h5 { font-family: var(--din); font-weight: 700; font-size: 26px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--yellow); margin-bottom: 12px; }
   .built .chips { margin-top: 0; gap: 10px 12px; }
-  .built .chip { font-size: 25px; background: rgba(243, 248, 252, 0.08); color: var(--snow); border-color: rgba(243, 248, 252, 0.22); }
+  .built .chip { font-size: 24px; background: rgba(243, 248, 252, 0.08); color: var(--snow); border-color: rgba(243, 248, 252, 0.22); }
+  .built .chip.a { border-color: rgba(110, 190, 69, 0.75); background: rgba(2, 147, 71, 0.22); }
+  .built h5 { display: flex; align-items: center; gap: 22px; }
+  .built h5 .key { display: inline-flex; align-items: center; gap: 10px; font-size: 21px; letter-spacing: 0.1em; color: var(--frost); }
+  .built h5 .key i { width: 22px; height: 22px; border-radius: 999px; border: 2px solid rgba(110, 190, 69, 0.9); background: rgba(2, 147, 71, 0.4); }
   .also { margin-top: 18px; font-size: 27px; color: var(--frost); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .also b { color: var(--snow); font-weight: 600; }
   .also .sep { color: var(--ice); }
@@ -528,6 +551,8 @@
     <symbol id="i-mesh" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 2M6 6l5 12M18 8l-7 10"/><circle cx="6" cy="6" r="2.6" fill="currentColor"/><circle cx="18" cy="8" r="2.6" fill="currentColor"/><circle cx="11" cy="18" r="2.6" fill="currentColor"/></g></symbol>
     <symbol id="i-user" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7.5 8-7.5s8 3.1 8 7.5"/></g></symbol>
     <symbol id="i-cube" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 2.5l8.5 4.8v9.4L12 21.5l-8.5-4.8V7.3Z"/><path d="M3.5 7.3L12 12l8.5-4.7M12 12v9.5"/></g></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></g></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 8v6M9.5 11.5 12 14l2.5-2.5"/></g></symbol>
 
     <!-- GitHub mark -->
     <symbol id="i-github" viewBox="0 0 16 16">
@@ -562,7 +587,7 @@
 
   <h1 class="wordmark"><span class="brr">BRR</span>-ZERKER</h1>
   <p class="tagline">A snowball-fighting arena game that runs in your browser.</p>
-  <p class="sub">Six fighters · Quake-style movement · peer-to-peer</p>
+  <p class="sub">Six fighters · five snow weapons · peer-to-peer · installable</p>
 
   <svg class="hero-art" viewBox="0 0 900 820" aria-hidden="true">
     <defs>
@@ -593,11 +618,11 @@
     <div class="people">
       <div class="presenter">
         <span class="dot" style="--c: var(--cyan)">LM</span>
-        <div><div class="name">Luis Martins</div><div class="role">Movement, netcode, combat</div></div>
+        <div><div class="name">Luis Martins</div><div class="role">Movement, netcode, match flow</div></div>
       </div>
       <div class="presenter">
         <span class="dot" style="--c: var(--green)">AS</span>
-        <div><div class="name">Andre Savage</div><div class="role">Start screen, Locker, characters</div></div>
+        <div><div class="name">Andre Savage</div><div class="role">Weapons, pickups, characters</div></div>
       </div>
     </div>
     <div class="meta">PVD Code &amp; Coffee · Winter Hackathon 2026 · Dec 12, 2026</div>
@@ -611,7 +636,7 @@
   <aside class="notes">
     <ul>
       <li><b>0:00–0:15 (15 s).</b> Hi, I'm Luis; this is <b>Brr-zerker</b>, built with <b>Andre Savage</b>.</li>
-      <li>I did movement, multiplayer and combat; Andre did the start screen, the Locker and the characters.</li>
+      <li>I did movement, multiplayer and the match flow; <b>Andre built the weapons, pickups, power-ups, the Locker and the characters</b>.</li>
     </ul>
   </aside>
 </section>
@@ -619,16 +644,16 @@
 <!-- ==========================================================
      2 · The idea
      ========================================================== -->
-<section class="slide s-idea" data-plan="0:15-0:40" data-title="The idea">
+<section class="slide s-idea" data-plan="0:15-0:35" data-title="The idea">
   <div class="cols">
     <div>
       <div class="kicker"><span class="dot" style="--c: var(--cyan)"><svg class="ico-s"><use href="#i-flake"/></svg></span>The idea</div>
       <h2 class="title">Quake movement.<br><span class="i">Snowball ammo.</span></h2>
-      <p class="lede">A fast, goofy arena game in a browser tab. <b>No install, no account.</b></p>
+      <p class="lede">A fast, goofy arena game in a browser tab. <b>No download, no account.</b></p>
       <div class="movechips">
         <span class="chip">Strafe-jump</span><span class="chip">Bunny hop</span><span class="chip">Dodge</span><span class="chip">Wall dodge</span><span class="chip">Slide</span><span class="chip">Ice</span><span class="chip">Jump pads</span>
       </div>
-      <p class="idea-foot">Desktop: <b>WASD + mouse</b> · Phones: <b>touch controls</b></p>
+      <p class="idea-foot">Desktop: <b>WASD + mouse</b> · Phones: <b>touch, or add to Home Screen</b></p>
     </div>
 
     <div>
@@ -638,7 +663,8 @@
       </div>
       <div class="panel winter-list">
         <h5>Winter in every layer</h5>
-        <div class="row"><span>Ammo</span><span>Snowballs</span></div>
+        <div class="row"><span>Ammo</span><span>Snowballs, slush, icicles, avalanches</span></div>
+        <div class="row"><span>Loot</span><span>Hot cocoa, scarves, parkas</span></div>
         <div class="row"><span>Arena</span><span>Igloo Yard: ice, snow geysers</span></div>
         <div class="row"><span>KO</span><span>Frozen, not fragged</span></div>
       </div>
@@ -647,8 +673,8 @@
 
   <aside class="notes">
     <ul>
-      <li><b>0:15–0:40 (25 s).</b> brr + berserker. Arena-shooter skill, snowball-fight silliness.</li>
-      <li>Quake / UT movement, all working today. Winter is the whole game: snowballs, an igloo arena, and you get <i>frozen</i>, not killed.</li>
+      <li><b>0:15–0:35 (20 s).</b> brr + berserker. Arena-shooter skill, snowball-fight silliness.</li>
+      <li>Winter is the whole game: snow weapons, cocoa for health, a parka for armor, and you get <i>frozen</i>, not killed.</li>
     </ul>
   </aside>
 </section>
@@ -656,57 +682,68 @@
 <!-- ==========================================================
      3 · Meet the fighters
      ========================================================== -->
-<section class="slide s-fighters" data-plan="0:40-1:10" data-title="Meet the fighters">
+<section class="slide s-fighters" data-plan="0:35-1:00" data-title="Meet the fighters">
   <div class="kicker"><span class="dot" style="--c: var(--green)"><svg class="ico-s"><use href="#i-flake"/></svg></span>Meet the fighters</div>
   <h2 class="title">Six fighters. <span class="i">Dress them up.</span></h2>
 
   <div class="fighters">
     <div>
       <figure class="locker-shot">
-        <img src="assets/locker.png" alt="The Locker: Snowman in a Viking helmet and scarf, six fighters to pick from, Skin, Hat and Neck tabs, and a Ready button">
+        <img src="assets/locker.png" alt="The Locker: Snowman in a Viking helmet with his health, speed and size bars and the Pack It On ability, six fighters to pick from, and Skin, Hat, Neck, Jacket and Boots tabs">
       </figure>
       <div class="roster-strip">
         <span><b>The Locker</b>, built by Andre Savage</span>
-        <span><b>6 fighters</b> · <b>3 skins</b> each · hats · necks</span>
+        <span><b>3 skins</b> · hats · necks · jackets · boots</span>
       </div>
     </div>
 
-    <article class="panel fighter star">
-      <span class="badge">Hit me. I dare you.</span>
-      <div class="grow">
-        <svg viewBox="0 0 816 330" aria-hidden="true">
-          <rect x="0" y="0" width="816" height="330" rx="20" fill="rgba(2,147,71,0.22)"/>
-          <path d="M0 284 Q200 266 408 280 T816 276 V310 Q816 330 796 330 H20 Q0 330 0 310 Z" fill="#e7f1f8"/>
-          <!-- growth stages: 0, 3, 5 stacks (about +5% size per stack) -->
-          <use href="#c-snowman" x="56" y="95" width="167" height="200"/>
-          <use href="#c-snowman" x="312" y="67" width="192" height="230"/>
-          <use href="#c-snowman" x="576" y="47" width="208" height="250"/>
-          <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="24" text-anchor="middle" fill="#14161c" letter-spacing="1">
-            <text x="140" y="319">0 STACKS</text>
-            <text x="408" y="319">3 STACKS</text>
-            <text x="680" y="319">5 STACKS (MAX)</text>
-          </g>
-          <use href="#c-ball" x="254" y="88" width="32" height="32"/>
-          <use href="#c-ball" x="526" y="66" width="32" height="32"/>
-          <use href="#c-ball" x="764" y="40" width="32" height="32"/>
-        </svg>
+    <div class="fighter-col">
+      <article class="panel fighter star">
+        <span class="badge">Hit me. I dare you.</span>
+        <div class="grow">
+          <svg viewBox="0 0 1000 290" aria-hidden="true">
+            <rect x="0" y="0" width="1000" height="290" rx="20" fill="rgba(2,147,71,0.22)"/>
+            <path d="M0 246 Q250 230 500 242 T1000 238 V270 Q1000 290 980 290 H20 Q0 290 0 270 Z" fill="#e7f1f8"/>
+            <!-- growth stages: 0, 3, 5 stacks (about +5% size per stack) -->
+            <use href="#c-snowman" x="95" y="82" width="150" height="180"/>
+            <use href="#c-snowman" x="414" y="56" width="172" height="206"/>
+            <use href="#c-snowman" x="736" y="37" width="188" height="225"/>
+            <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="22" text-anchor="middle" fill="#14161c" letter-spacing="1">
+              <text x="170" y="281">0 STACKS</text>
+              <text x="500" y="281">3 STACKS</text>
+              <text x="830" y="281">5 STACKS (MAX)</text>
+            </g>
+            <use href="#c-ball" x="262" y="78" width="30" height="30"/>
+            <use href="#c-ball" x="598" y="56" width="30" height="30"/>
+            <use href="#c-ball" x="936" y="34" width="30" height="30"/>
+          </svg>
+        </div>
+        <div class="star-body">
+          <h3>Snowman <span class="pass">Pack It On</span></h3>
+          <p>Every hit he takes: <b>+10 temp HP</b> and <b>+6% damage</b>, up to 5 stacks for 4&nbsp;s. Bigger buff, <b>bigger target</b>.</p>
+        </div>
+      </article>
+
+      <div class="panel stats">
+        <h5>Every fighter plays different</h5>
+        <div class="stat-grid">
+          <div><b>Polar Bear</b><span>120 HP · slow</span></div>
+          <div><b>Flint</b><span>110 HP · −5%</span></div>
+          <div><b>Snowman</b><span>100 HP · base</span></div>
+          <div><b>Pelt</b><span>100 HP · base</span></div>
+          <div><b>Ridge</b><span>95 HP · +5%</span></div>
+          <div><b>Penguin</b><span>90 HP · fast</span></div>
+        </div>
+        <p class="ab"><kbd>E</kbd> Penguin <b>Belly Slide</b> · Bear <b>Ground Slam</b></p>
       </div>
-      <div class="star-body">
-        <h3>Snowman</h3>
-        <div class="role">Signature mechanic: <b style="color:var(--yellow);font-weight:600">Pack It On</b></div>
-        <ul>
-          <li>Each hit: <b>+10 temp HP</b>, <b>+6% damage</b></li>
-          <li>Up to 5 stacks, for <b>4&nbsp;s</b></li>
-          <li>He grows: <b>bigger buff, bigger target</b></li>
-        </ul>
-      </div>
-    </article>
+    </div>
   </div>
 
   <aside class="notes">
     <ul>
-      <li><b>0:40–1:10 (30 s).</b> <b>Andre built the Locker</b>, the start screen and every model: six fighters, skins, hats and necks, all low-poly 3D. Yes, a Viking helmet.</li>
-      <li>Snowman's signature mechanic: hitting him makes him stronger, but bigger. Being built now; <b>if it's merged, show it in the demo</b>.</li>
+      <li><b>0:35–1:00 (25 s).</b> <b>Andre built the Locker</b> and every fighter: six low-poly characters, skins, hats, necks, jackets, boots. Yes, a Viking helmet.</li>
+      <li>Each fighter has its own health and speed: the Bear is a tank, the Penguin is quick.</li>
+      <li>Snowman's <b>Pack It On</b>: hit him and he gets stronger, but bigger. Penguin and Bear have an ability on <b>E</b>. (Don't promise the ability animations; still landing.)</li>
     </ul>
   </aside>
 </section>
@@ -714,7 +751,7 @@
 <!-- ==========================================================
      5 · Live demo
      ========================================================== -->
-<section class="slide s-demo" data-plan="1:10-3:10" data-title="Live demo">
+<section class="slide s-demo" data-plan="1:00-3:00" data-title="Live demo">
   <div class="cols">
     <div>
       <div class="kicker"><span class="dot live-dot"><svg class="ico-s"><use href="#i-flake"/></svg></span>Live demo</div>
@@ -733,15 +770,15 @@
 
       <div class="qr-row">
         <div class="qr"><svg viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="QR code to play in the PVD room"><use href="#qr-play"/></svg></div>
-        <div class="qr-cap"><b>Scan to play</b>Join the #pvd room<br>from your phone.</div>
+        <div class="qr-cap"><b>Scan to play</b>Join the #pvd match<br>from your phone.</div>
       </div>
     </div>
 
     <div class="shot-wrap">
-      <!-- Start screen capture lives in assets/gameplay.png. Falls back to an illustration if missing. -->
+      <!-- In-game capture lives in assets/blast.png. Falls back to an illustration if missing. -->
       <figure class="shot" id="gameplay-shot">
-        <span class="step"><b>1</b>Play</span>
-        <img alt="Brr-zerker start screen: name, Play, Invite and Locker" data-srcs="assets/gameplay.png assets/gameplay.gif">
+        <span class="step"><b>❄</b>Avalanche blast</span>
+        <img alt="In the Igloo Yard: Avalanche Launcher in hand, an icy shockwave dome and ring, the minimap and the weapon bar" data-srcs="assets/blast.png">
         <div class="fallback">
           <svg viewBox="0 0 1600 900" aria-hidden="true">
             <defs>
@@ -803,18 +840,22 @@
         </div>
       </figure>
       <div class="flow">
-        <figure><span class="step"><b>2</b>Locker</span><img src="assets/locker.png" alt="The Locker"></figure>
-        <figure><span class="step"><b>3</b>Ready!</span><img src="assets/in-game.png" alt="In the Igloo Yard arena"></figure>
+        <figure><span class="step">Quick match</span><img src="assets/quick-match.png" alt="Start screen: name, Quick match, Matches, Invite and Locker"></figure>
+        <figure><span class="step">Multi-freeze</span><img src="assets/triple-freeze.png" alt="A TRIPLE FREEZE splash across the top of the screen"></figure>
+        <figure><span class="step">Santa cries</span><img src="assets/frozen-santa.png" alt="Frozen screen: a crying Santa, Frozen by FrostyPuffin52, Thawing in 1"></figure>
       </div>
     </div>
   </div>
 
   <aside class="notes">
     <ul>
-      <li><b>1:10–3:10 (2 min).</b> First: "<b>scan the QR</b>", it drops everyone into the <b>#pvd</b> room.</li>
-      <li>Game tab (<b>B</b> blanks this screen): <b>Play</b> → <b>Locker</b> (fighter, skin, Viking hat) → <b>Ready!</b> Invite copies the room link.</li>
-      <li>Strafe-jump, dodge, slide, a jump pad, the ice. Freeze someone: 5 hits.</li>
-      <li>Pack It On merged? Get hit as the Snowman. Wifi down? Talk over these screenshots.</li>
+      <li><b>1:00–3:00 (2 min).</b> "<b>Scan the QR</b>: it drops you into the <b>#pvd</b> match." Game tab (<b>B</b> blanks this screen).</li>
+      <li><b>+0:00–0:20</b> <b>Quick match</b> joins the running match → <b>Locker</b> (Snowman, Viking hat) → <b>Ready!</b> New match? "3-2-1 Fight!"</li>
+      <li><b>+0:20–0:50</b> East jump pad onto the stone tower: grab the <b>Avalanche Launcher</b> (minimap). Blast someone: the shockwave throws them across the arena. Blast your feet to snow-jump.</li>
+      <li><b>+0:50–1:20</b> Freeze two fast: <b>DOUBLE / TRIPLE FREEZE</b> splash and Santa: "<b>Ho ho ho!</b>" First to 10 freezes or 5:00 gets the podium (don't wait for it).</li>
+      <li><b>+1:20–1:40</b> Let someone freeze me: <b>crying Santa</b>, "Ho ho... oh no!", thaw countdown.</li>
+      <li><b>+1:40–2:00</b> Phone: Safari → Share → <b>Add to Home Screen</b>. Opens full screen; offline it still opens into solo play.</li>
+      <li><b>Nobody shows up / stuck on "Looking for a match"?</b> Venue Wi-Fi is blocking peer-to-peer: <b>switch the laptop to a phone hotspot</b>. Still stuck: play solo and talk over these shots.</li>
     </ul>
   </aside>
 </section>
@@ -822,7 +863,7 @@
 <!-- ==========================================================
      6 · Tech stack
      ========================================================== -->
-<section class="slide s-stack" data-plan="3:10-3:55" data-title="Tech + multiplayer">
+<section class="slide s-stack" data-plan="3:00-3:40" data-title="Tech + multiplayer">
   <div class="kicker"><span class="dot" style="--c: var(--purple)"><svg class="ico-s"><use href="#i-flake"/></svg></span>Tech stack</div>
   <h2 class="title">No game server. <span class="i">Just players.</span></h2>
 
@@ -838,16 +879,21 @@
       </div>
       <div class="panel layer">
         <div class="lname"><span class="dot" style="--c: var(--orange)"><svg class="ico-s"><use href="#i-mesh"/></svg></span>Netcode</div>
-        <div class="chips"><span class="chip hl">WebRTC</span><span class="chip">Trystero</span><span class="chip">TURN (optional)</span></div>
+        <div class="chips"><span class="chip hl">WebRTC</span><span class="chip">Trystero</span><span class="chip">Nostr lobby</span><span class="chip">Match host</span></div>
       </div>
       <div class="panel layer">
-        <div class="lname"><span class="dot" style="--c: var(--blue)"><svg class="ico-s"><use href="#i-user"/></svg></span>Accounts</div>
-        <div class="chips"><span class="chip hl">Auth0 (optional)</span><span class="chip">Hono</span><span class="chip">node:sqlite</span></div>
+        <div class="lname"><span class="dot" style="--c: var(--purple)"><svg class="ico-s"><use href="#i-sound"/></svg></span>Sound</div>
+        <div class="chips"><span class="chip hl">Web Audio synth</span><span class="chip">Santa voice clips</span></div>
+      </div>
+      <div class="panel layer">
+        <div class="lname"><span class="dot" style="--c: var(--blue)"><svg class="ico-s"><use href="#i-phone"/></svg></span>Ship</div>
+        <div class="chips"><span class="chip hl">PWA</span><span class="chip">Service worker</span><span class="chip">Pages CI</span></div>
       </div>
       <div class="panel layer">
         <div class="lname"><span class="dot" style="--c: var(--steel)"><svg class="ico-s"><use href="#i-cube"/></svg></span>Build</div>
-        <div class="chips"><span class="chip hl">TypeScript</span><span class="chip">Vite</span><span class="chip">Vitest</span><span class="chip">Pages</span></div>
+        <div class="chips"><span class="chip hl">TypeScript</span><span class="chip">Vite</span><span class="chip">184 Vitest tests</span></div>
       </div>
+      <p class="acct"><svg class="ico-s" aria-hidden="true"><use href="#i-user"/></svg><span>Accounts: Auth0 + a <code>node:sqlite</code> coins API, built and ready to switch on.</span></p>
     </div>
 
     <div class="net-diagram">
@@ -903,7 +949,7 @@
         <!-- labels -->
         <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="24" fill="#f3f8fc" text-anchor="middle">
           <text x="150" y="278">PLAYER</text>
-          <text x="560" y="228">PLAYER</text>
+          <text x="560" y="228" fill="#fccb05">★ HOST</text>
           <text x="330" y="578">PLAYER</text>
           <text x="690" y="566" text-anchor="end">PHONE ON A</text>
           <text x="690" y="594" text-anchor="end">STRICT NETWORK</text>
@@ -918,15 +964,17 @@
           <text x="394" y="640">Relayed (fallback only)</text>
         </g>
       </svg>
-      <p class="net-cap">Browsers connect directly. A TURN relay plugs in by config.</p>
+      <p class="net-cap">A Nostr lobby introduces the players, then they talk directly. One elected host runs the match clock.</p>
     </div>
   </div>
 
   <aside class="notes">
     <ul>
-      <li><b>3:10–3:55 (45 s).</b> Three.js, low-poly. Movement is our own Quake-style code; Rapier only does collision, at a fixed 60 Hz.</li>
-      <li>No game server: WebRTC peer-to-peer via Trystero; the URL hash is the room. TURN relay is optional config, not deployed.</li>
-      <li>Accounts: quick play by default; Auth0 + a Hono / <code>node:sqlite</code> coins API is built and <b>ready to switch on</b>, off live for now.</li>
+      <li><b>3:00–3:40 (40 s).</b> Three.js, low-poly. Movement is our own Quake-style code; Rapier only does collision, at a fixed 60 Hz.</li>
+      <li><b>No game server.</b> Trystero finds players over public Nostr relays (the lobby and Matches list), then WebRTC goes direct. One peer is elected <b>host</b> and runs the match clock; if it leaves, the next one takes over.</li>
+      <li>Every sound effect is synthesized live in Web Audio; Santa's lines are pre-recorded edge-tts clips.</li>
+      <li>It's a <b>PWA</b>: the service worker caches the game, so it opens offline. CI ships to GitHub Pages; <b>184 Vitest tests</b> cover the pure logic.</li>
+      <li>Accounts (Auth0 + <code>node:sqlite</code> coins) are built, <b>not switched on</b> live.</li>
     </ul>
   </aside>
 </section>
@@ -934,7 +982,7 @@
 <!-- ==========================================================
      8 · What's next
      ========================================================== -->
-<section class="slide s-next" data-plan="3:55-4:30" data-title="What's next">
+<section class="slide s-next" data-plan="3:40-4:15" data-title="What's next">
   <div class="kicker"><span class="dot" style="--c: var(--lime)"><svg class="ico-s"><use href="#i-flake"/></svg></span>What’s next</div>
   <h2 class="title">Next stops.</h2>
 
@@ -945,40 +993,39 @@
     </svg>
     <!-- stations are positioned by JS-free inline styles: left = station x -->
     <div class="stop up here" style="left: 110px"><h4>Hackathon build</h4><p>You are here ↓</p></div>
-    <div class="stop down" style="left: 360px"><h4>Bots &amp; match flow</h4><p>Bots, pickups, rounds</p></div>
-    <div class="stop up" style="left: 610px"><h4>Fighter abilities</h4><p>Pack It On first</p></div>
-    <div class="stop down" style="left: 860px"><h4>The arsenal</h4><p>Icicle Lance, Snow Bomb…</p></div>
-    <div class="stop up" style="left: 1110px"><h4>TURN relay</h4><p>Every network can join</p></div>
-    <div class="stop down" style="left: 1360px"><h4><svg class="helmet-ico" viewBox="46 0 108 46" aria-hidden="true"><use href="#c-helmet" width="200" height="240"/></svg>Cosmetics shop</h4><p>Spend your coins</p></div>
-    <div class="stop up" style="left: 1610px"><h4>Maps &amp; modes</h4><p>Capture the Carrot</p></div>
+    <div class="stop down" style="left: 410px"><h4>Bots</h4><p>A full match, even in an empty room</p></div>
+    <div class="stop up" style="left: 710px"><h4>TURN relay</h4><p>Every network can join</p></div>
+    <div class="stop down" style="left: 1010px"><h4>Accounts live</h4><p>Log in, keep your coins</p></div>
+    <div class="stop up" style="left: 1310px"><h4><svg class="helmet-ico" viewBox="46 0 108 46" aria-hidden="true"><use href="#c-helmet" width="200" height="240"/></svg>Cosmetics shop</h4><p>Spend your coins</p></div>
+    <div class="stop down" style="left: 1610px"><h4>Maps &amp; modes</h4><p>Capture the Carrot</p></div>
 
     <svg class="track" viewBox="0 0 1728 480" aria-hidden="true">
       <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="30" text-anchor="middle">
         <circle cx="110" cy="240" r="42" fill="#fccb05" stroke="#0a1a31" stroke-width="6"/>
         <circle cx="110" cy="240" r="54" fill="none" stroke="#fccb05" stroke-width="3" opacity="0.5"/>
         <text x="110" y="251" fill="#14161c">★</text>
-        <circle cx="360" cy="240" r="36" fill="#00adcf" stroke="#0a1a31" stroke-width="6"/><text x="360" y="251" fill="#fff">1</text>
-        <circle cx="610" cy="240" r="36" fill="#029347" stroke="#0a1a31" stroke-width="6"/><text x="610" y="251" fill="#fff">2</text>
-        <circle cx="860" cy="240" r="36" fill="#1e429b" stroke="#0a1a31" stroke-width="6"/><text x="860" y="251" fill="#fff">3</text>
-        <circle cx="1110" cy="240" r="36" fill="#f26423" stroke="#0a1a31" stroke-width="6"/><text x="1110" y="251" fill="#fff">4</text>
-        <circle cx="1360" cy="240" r="36" fill="#ac4298" stroke="#0a1a31" stroke-width="6"/><text x="1360" y="251" fill="#fff">5</text>
-        <circle cx="1610" cy="240" r="36" fill="#996632" stroke="#0a1a31" stroke-width="6"/><text x="1610" y="251" fill="#fff">6</text>
+        <circle cx="410" cy="240" r="36" fill="#00adcf" stroke="#0a1a31" stroke-width="6"/><text x="410" y="251" fill="#fff">1</text>
+        <circle cx="710" cy="240" r="36" fill="#f26423" stroke="#0a1a31" stroke-width="6"/><text x="710" y="251" fill="#fff">2</text>
+        <circle cx="1010" cy="240" r="36" fill="#1e429b" stroke="#0a1a31" stroke-width="6"/><text x="1010" y="251" fill="#fff">3</text>
+        <circle cx="1310" cy="240" r="36" fill="#ac4298" stroke="#0a1a31" stroke-width="6"/><text x="1310" y="251" fill="#fff">4</text>
+        <circle cx="1610" cy="240" r="36" fill="#996632" stroke="#0a1a31" stroke-width="6"/><text x="1610" y="251" fill="#fff">5</text>
       </g>
     </svg>
   </div>
 
   <div class="panel built">
-    <h5>★ Built and playable today</h5>
+    <h5>★ Built and playable today <span class="key"><i></i>Andre Savage</span></h5>
     <div class="chips">
-      <span class="chip">Quake / UT movement</span><span class="chip">Online rooms</span><span class="chip">Combat &amp; freezes</span><span class="chip">Touch controls</span>
-      <span class="chip">Start screen + Invite</span><span class="chip">Six-fighter Locker</span><span class="chip">Skins, hats &amp; necks</span><span class="chip">Optional login (ready)</span>
+      <span class="chip">Quake / UT movement</span><span class="chip">Quick match + lobby</span><span class="chip">Invite links</span><span class="chip">First to 10 · rounds · podium</span><span class="chip a">5 snow weapons</span><span class="chip">Weapons in hand</span><span class="chip">Avalanche blasts</span>
+      <span class="chip a">Pickups &amp; power-ups</span><span class="chip a">Six fighters + Locker</span><span class="chip">Stats &amp; abilities</span><span class="chip">Freeze-streak splashes</span><span class="chip">Santa announcer</span><span class="chip">Crying Santa</span>
+      <span class="chip a">Minimap</span><span class="chip">Phone HUD + touch</span><span class="chip">Installable PWA</span><span class="chip">Synth sound effects</span>
     </div>
   </div>
 
   <aside class="notes">
     <ul>
-      <li><b>3:55–4:30 (35 s).</b> The box is today: movement, online rooms, combat, touch, plus Andre's start screen and Locker. Login is built, not switched on.</li>
-      <li>Next: bots and match flow, abilities (Snowman first), weapons, a TURN relay, a coin shop, new maps.</li>
+      <li><b>3:40–4:15 (35 s).</b> The box is today. Green chips are <b>Andre's</b>: the weapons, pickups and power-ups, the fighters and Locker, the minimap.</li>
+      <li>Honest next stops: <b>bots</b> so a match never feels empty, a <b>TURN relay</b> for strict networks, <b>accounts</b> switched on, a <b>cosmetics shop</b> for coins, then more maps and modes.</li>
     </ul>
   </aside>
 </section>
@@ -986,7 +1033,7 @@
 <!-- ==========================================================
      9 · Thanks / links
      ========================================================== -->
-<section class="slide s-thanks" data-plan="4:30-4:45" data-title="Thanks">
+<section class="slide s-thanks" data-plan="4:15-4:30" data-title="Thanks">
   <div class="kicker"><span class="dot" style="--c: var(--yellow)" data-dark><svg class="ico-s"><use href="#i-flake"/></svg></span>Thanks for watching</div>
   <div class="big">Stay <span class="i">frosty.</span></div>
   <p class="thx">Thank you, <b>PVD Code &amp; Coffee</b>!</p>
@@ -1013,8 +1060,8 @@
   </svg>
   <aside class="notes">
     <ul>
-      <li><b>4:30–4:45 (15 s).</b> Thanks, PVD Code &amp; Coffee, and thanks <b>Andre</b>. QR is the repo; PRs welcome. Questions?</li>
-      <li>15 s spare to stay under <b>5:00</b>.</li>
+      <li><b>4:15–4:30 (15 s).</b> Thanks, PVD Code &amp; Coffee, and thanks <b>Andre</b>. The QR is the repo; the #pvd match stays open. Questions?</li>
+      <li>30 s spare under <b>5:00</b>: the demo can run long by that much.</li>
     </ul>
   </aside>
 </section>
