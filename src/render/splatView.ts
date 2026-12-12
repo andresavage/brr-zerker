@@ -117,6 +117,11 @@ export class SplatView {
     this.burst(point, normal, 16, 1.8, 2.6, 1.1, -Infinity);
   }
 
+  /** [abilityanim] Belly Slide spray: a few chunks kicked up and back from `point` (on the ground), along `back`. */
+  spray(point: THREE.Vector3, back: THREE.Vector3, count: number) {
+    if (count > 0) this.burst(point, back, count, 3.4, 1.1, 1.15, point.y);
+  }
+
   /** Launcher or bomb blast: snow flung in every direction, a shockwave dome and a ring rolling over the ground. */
   explosion(point: THREE.Vector3, radius: number) {
     this.burst(point, UP, 70, radius * 1.6, radius * 2.2, 1.7, -Infinity);

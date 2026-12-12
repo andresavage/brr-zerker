@@ -6,7 +6,7 @@ import { iglooYard } from './content/maps/iglooYard';
 import type { InputDevice } from './input/device';
 import { KeyboardMouse } from './input/keyboardMouse';
 import { isTouchDevice, TouchControls } from './input/touch';
-import { decodeState, encodeState } from './net/protocol';
+import { decodeState, encodeState, withAbilityFlags } from './net/protocol'; // [abilityanim] withAbilityFlags
 import { RemotePlayer } from './net/remotePlayer';
 import { bestMatch, Lobby, lobbyRole, MAX_PLAYERS, shouldMerge, type Listing } from './net/lobby';
 import { Session } from './net/session';
@@ -46,6 +46,7 @@ import { SplashView } from './ui/splash'; // [streaks]
 import { matchSettings, spreadSpawn, standings, clockMs, type MatchState } from './sim/match'; // [match]
 import { MatchSync } from './net/matchSync'; // [match]
 import { MatchHud } from './ui/matchHud'; // [match]
+import { approach, lurchCurve, SLAM_LURCH, slamShake, SLIDE_BLEND_RATE, slideCamera } from './render/abilityPose'; // [abilityanim]
 import { Viewmodel } from './render/viewmodel'; // [viewmodel]
 
 
@@ -262,6 +263,23 @@ function grab(kind: PickupKind) {
 snowballs.isPlayer = (collider) => collider === player.collider || colliderOwners.has(collider.handle);
 /** [explosion] Camera shake strength, decays every frame. */
 let shake = 0;
+
+// [abilityanim] Local ability feel: the belly-slide camera blend and when the slam lurch started (seconds)
+let slideBlend = 0;
+let lurchAt = -Infinity;
+const ABILITY_HINTS = { air: 'Only on the ground', ground: 'Jump first, then slam', cooldown: 'Not ready yet' } as const;
+/** [abilityanim] Ground Slam landing: everyone sees the shockwave and hears the boom; the closer, the harder the shake. */
+function slamImpactFx(feet: THREE.Vector3) {
+  const at = new THREE.Vector3(feet.x, feet.y + 0.9, feet.z); // the ring sits 0.9 m below the blast centre
+  sfx.explosion(at);
+  splats.explosion(at, ABILITY.slam.radius);
+  shake = Math.max(shake, slamShake(camera.position.distanceTo(at), ABILITY.slam.radius));
+}
+const sprayAt = new THREE.Vector3();
+const sprayBack = new THREE.Vector3();
+let sprayBudget = 0;
+/** [abilityanim] What each remote was doing last frame, to play their whoosh and dive whistle once. */
+const remoteAbility = new WeakMap<RemotePlayer, { sliding: boolean; diving: boolean }>();
 
 /** [weapons] The player a projectile just hit directly, so its splash doesn't count them twice. */
 let directHit: { ball: Snowball; target: string } | null = null;
@@ -679,12 +697,23 @@ renderer.setAnimationLoop((time) => {
         grab(kind);
       }
     }
+    // [abilityanim] ability feedback: whoosh / dive whistle and camera lurch, or why it didn't go
+    if (player.abilityResult === 'used') {
+      if (player.ability === 'slide') sfx.bellySlide();
+      else {
+        sfx.slamDive();
+        lurchAt = performance.now() / 1000;
+      }
+    } else if (player.abilityResult) {
+      hud.abilityHint(ABILITY_HINTS[player.abilityResult]);
+    }
     // [abilities] Bear Ground Slam: hit everyone near the landing point
     if (player.consumeSlam()) {
+      slamImpactFx(player.position); // [abilityanim]
       for (const { remote } of remotes.values()) {
         const direction = remote.frozen ? null : slamHit(player.position, remote.position);
         if (!direction) continue;
-        session?.sendHit({ target: remote.id, direction, damage: ABILITY.slam.damage });
+        session?.sendHit({ target: remote.id, direction, damage: ABILITY.slam.damage, knockback: ABILITY.slam.push }); // [abilityanim] knockback
         hud.hitConfirmed(++hits);
       }
     }
@@ -722,7 +751,7 @@ renderer.setAnimationLoop((time) => {
     arena.step();
 
     if (++tickCount % STATE_SEND_INTERVAL === 0 && session) {
-      session.sendState(
+      session.sendState(withAbilityFlags( // [abilityanim] belly slide and slam bits
         encodeState(
           now,
           player.position,
@@ -737,7 +766,8 @@ renderer.setAnimationLoop((time) => {
           buffs.damageMultiplier > 1, // [powerups] Brr-zerk glow
           arsenal.current, // [viewmodel] shown in our hand on their screens
         ),
-      );
+        player.bellySlide > 0, player.slamShown, // [abilityanim]
+      ));
     }
     accumulator -= TICK;
   }
@@ -761,11 +791,34 @@ renderer.setAnimationLoop((time) => {
       camera.position.z += (Math.random() - 0.5) * shake;
       shake = Math.max(0, shake - frameTime * 0.9);
     }
+    // [abilityanim] Belly Slide drops the camera low with a slight roll; the slam lurches it down
+    slideBlend = approach(slideBlend, player.bellySlide > 0 ? 1 : 0, SLIDE_BLEND_RATE, frameTime);
+    const slideCam = slideCamera(slideBlend);
+    const lurch = lurchCurve(performance.now() / 1000 - lurchAt);
+    camera.position.y -= slideCam.drop + SLAM_LURCH.drop * lurch;
+    camera.rotation.x -= SLAM_LURCH.pitch * lurch;
+    camera.rotation.z = slideCam.roll;
   }
+  hud.setSpeedLines(menus.open ? 0 : slideBlend); // [abilityanim]
   const now = performance.now();
+  sprayBudget += frameTime * 80; // [abilityanim] snow chunks per second behind each belly-sliding player
+  const sprayCount = Math.floor(sprayBudget);
+  sprayBudget -= sprayCount;
   for (const { remote, view } of remotes.values()) {
     remote.sample(now);
     view.update(remote);
+    // [abilityanim] slide spray and sounds, and the slam shockwave where they landed
+    const seen = remoteAbility.get(remote) ?? { sliding: false, diving: false };
+    const shown = remote.visible && !remote.frozen;
+    if (shown && remote.bellySliding) {
+      sprayBack.set(Math.sin(remote.yaw), 0.45, Math.cos(remote.yaw)).normalize();
+      sprayAt.set(remote.position.x, remote.position.y + 0.05, remote.position.z);
+      splats.spray(sprayAt, sprayBack, sprayCount);
+      if (!seen.sliding) sfx.bellySlide(remote.position);
+    }
+    if (shown && remote.slamPhase === 'dive' && !seen.diving) sfx.slamDive(remote.position);
+    if (remote.takeSlamImpact() && shown) slamImpactFx(remote.position);
+    remoteAbility.set(remote, { sliding: remote.bellySliding, diving: remote.slamPhase === 'dive' });
   }
   sky.update(frameTime);
   sfx.setListener(camera.position, camera.rotation.y); // [fx]
@@ -778,7 +831,7 @@ renderer.setAnimationLoop((time) => {
   hud.setHealth(combat.health, combat.maxHealth); // [abilities] catches Snowpack expiry; no-op when unchanged
   hud.setPack(combat.snowpack.stacks, combat.snowpack.fraction); // [abilities]
   buffBar.update(combat.armor, buffs.timers()); // [powerups]
-  hud.setAbility(player.ability && ABILITY[player.ability].name, player.abilityCooldown); // [abilities]
+  hud.setAbility(player.ability && ABILITY[player.ability].name, player.abilityCooldown, player.ability ? ABILITY[player.ability].cooldown : 0); // [abilities] [abilityanim] cooldown bar
   renderer.render(scene, camera);
   // [viewmodel] weapon in hand, drawn over the world in its own pass; hidden in menus and while frozen
   viewmodel.visible = !menus.open && !combat.frozen;

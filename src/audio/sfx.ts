@@ -173,6 +173,24 @@ export class Sfx {
     this.noiseBurst(v, 'highpass', 3000, 1200, 0.8, t, 0.12, 0.45);
   }
 
+  /** [abilityanim] Belly Slide: a long snowy whoosh with a low belly scrape under it. */
+  bellySlide(at?: Point) {
+    const v = this.voice(at, 0.7);
+    if (!v) return;
+    const t = this.now();
+    this.noiseBurst(v, 'bandpass', 900, 3200, 0.9, t, 0.85, 0.75, 0.06);
+    this.noiseBurst(v, 'lowpass', 700, 260, 0.7, t, 0.9, 0.5, 0.04);
+  }
+
+  /** [abilityanim] Ground Slam dive: a falling whistle. The landing is an explosion(). */
+  slamDive(at?: Point) {
+    const v = this.voice(at, 0.6);
+    if (!v) return;
+    const t = this.now();
+    this.tone(v, 'triangle', 900, 260, t, 0.32, 0.25, 0.02);
+    this.noiseBurst(v, 'bandpass', 2400, 600, 1.4, t, 0.32, 0.5, 0.02);
+  }
+
   /** Our snowball hit someone: the most important feedback, so it's bright, short and never dropped. */
   hitConfirm() {
     const v = this.voice(undefined, 0.5, true);

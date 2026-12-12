@@ -3,6 +3,7 @@ import { MathUtils, Vector3 } from 'three';
 import type { Arena } from '../sim/arena';
 import { PLAYER } from '../sim/constants';
 import type { PlayerState } from './protocol';
+import { slamPhase, type SlamPhase } from '../render/abilityPose'; // [abilityanim]
 import type { WeaponId } from '../content/pickups';
 
 /** Draw other players this far in the past, so there are usually two updates to blend between. */
@@ -30,6 +31,12 @@ export class RemotePlayer {
   readonly position = new Vector3(0, -1000, 0);
   yaw = 0;
   pitch = 0;
+  /** [abilityanim] Penguin Belly Slide, and the Bear Ground Slam phase (diving, or just landed). */
+  bellySliding = false;
+  slamPhase: SlamPhase = 'none';
+  /** [abilityanim] Set when a slam's landing is first seen; takeSlamImpact() consumes it. */
+  private slamImpactPending = false;
+  private slamImpactSeen = false;
   crouching = false;
   frozen = false;
   health = 100;
@@ -110,6 +117,13 @@ export class RemotePlayer {
     this.collider.setTranslation({ x: this.position.x, y: this.position.y + PLAYER.height / 2, z: this.position.z });
   }
 
+  /** [abilityanim] True once when this player's Ground Slam lands, for the shockwave at their feet. */
+  takeSlamImpact(): boolean {
+    const pending = this.slamImpactPending;
+    this.slamImpactPending = false;
+    return pending;
+  }
+
   dispose(arena: Arena) {
     arena.world.removeCollider(this.collider, false);
   }
@@ -118,6 +132,11 @@ export class RemotePlayer {
     this.yaw = lerpAngle(a.yaw, b.yaw, alpha);
     this.pitch = MathUtils.lerp(a.pitch, b.pitch, alpha);
     const nearest = alpha < 0.5 ? a : b;
+    // [abilityanim] one impact per slam: the first landed state of a slam, until its flag goes off again
+    this.bellySliding = !!nearest.bellySliding;
+    this.slamPhase = slamPhase(!!nearest.slamming, nearest.velocity[1]);
+    if (this.slamPhase === 'impact' && !this.slamImpactSeen) this.slamImpactPending = this.slamImpactSeen = true;
+    if (this.slamPhase !== 'impact') this.slamImpactSeen = false;
     this.crouching = nearest.crouching;
     this.frozen = nearest.frozen;
     this.health = nearest.health;

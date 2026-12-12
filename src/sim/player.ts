@@ -38,6 +38,10 @@ export class Player {
   /** Bear Ground Slam on its way down. */
   slamming = false;
   private slamLanded = false;
+  /** [abilityanim] Seconds left of the slam's landing pose, so other players see the impact. */
+  slamImpact = 0;
+  /** [abilityanim] What the ability key did this tick: used, or refused and why. Null when not pressed. */
+  abilityResult: 'used' | 'cooldown' | 'air' | 'ground' | null = null;
   /** [fx] What happened during the last tick(), for sound effects. Cleared at the start of every tick. */
   readonly events = { jumped: false, dodged: false, padLaunched: false, landed: false, landingSpeed: 0 };
 
@@ -67,7 +71,13 @@ export class Player {
     this.bellySlide = 0;
     this.slamming = false;
     this.slamLanded = false;
+    this.slamImpact = 0; // [abilityanim]
     this.syncCollider();
+  }
+
+  /** [abilityanim] Sent to other players as the slam flag: diving, or the landing pose just after. */
+  get slamShown() {
+    return this.slamming || this.slamImpact > 0;
   }
 
   /** True once after a Ground Slam lands; the caller deals the area damage. */
@@ -101,6 +111,8 @@ export class Player {
     this.sinceWallTouch += dt;
     this.abilityCooldown = Math.max(0, this.abilityCooldown - dt);
     this.bellySlide = Math.max(0, this.bellySlide - dt);
+    this.slamImpact = Math.max(0, this.slamImpact - dt); // [abilityanim]
+    this.abilityResult = null; // [abilityanim]
 
     const strength = wishDirection(input.moveX, input.moveZ, this.yaw, wish);
     if (input.ability) this.tryAbility(strength);
@@ -146,6 +158,7 @@ export class Player {
     if (this.slamming && this.grounded) {
       this.slamming = false;
       this.slamLanded = true;
+      this.slamImpact = ABILITY.slam.impactTime; // [abilityanim]
     }
     if (wasAirborne && this.grounded) events.landed = true; // [fx]
     if (events.landed) events.landingSpeed = Math.max(0, fallSpeed); // [fx]
@@ -158,9 +171,12 @@ export class Player {
   }
 
   private tryAbility(strength: number) {
-    if (!this.ability || this.abilityCooldown > 0) return;
+    if (!this.ability) return;
+    // [abilityanim] the HUD explains a refused press
+    if (this.abilityCooldown > 0) return void (this.abilityResult = 'cooldown');
+    if (this.ability === 'slide' ? !this.grounded : this.grounded) return void (this.abilityResult = this.grounded ? 'ground' : 'air');
+    this.abilityResult = 'used';
     if (this.ability === 'slide') {
-      if (!this.grounded) return;
       // Slide where the player is steering, or straight ahead
       if (strength === 0) wish.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
       const speed = Math.max(ABILITY.slide.speed, wish.x * this.velocity.x + wish.z * this.velocity.z);
@@ -170,7 +186,6 @@ export class Player {
       this.slideTimer = ABILITY.slide.time;
       this.abilityCooldown = ABILITY.slide.cooldown;
     } else {
-      if (this.grounded) return;
       this.velocity.x *= 0.3;
       this.velocity.z *= 0.3;
       this.velocity.y = Math.min(this.velocity.y, -ABILITY.slam.speed);

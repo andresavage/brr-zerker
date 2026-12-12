@@ -7,7 +7,7 @@ export const ABILITY = {
   /** Penguin Belly Slide: a fast, low-friction slide on the belly. Can throw while sliding. */
   slide: { name: 'Belly Slide', cooldown: 6, time: 0.9, speed: 15, friction: 0.15 },
   /** Polar Bear Ground Slam: used in the air, slams down and hits everyone near the landing point. */
-  slam: { name: 'Ground Slam', cooldown: 10, speed: 28, radius: 4.5, damage: 30 },
+  slam: { name: 'Ground Slam', cooldown: 10, speed: 28, radius: 4.5, damage: 30, push: 14, impactTime: 0.45 }, // [abilityanim] push (m/s), impactTime (s the landing pose is shown)
 } as const;
 
 export function abilityFor(characterId: string): AbilityKind | null {
