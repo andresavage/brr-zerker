@@ -53,7 +53,9 @@ docs/AUTH.md             Accounts setup: Auth0, env vars, running and deploying 
 Peer-to-peer over WebRTC (Trystero), no game server. The URL hash is the room: share the page link and
 everyone who opens it joins the same match (use **Copy invite link** on the start screen).
 
-- Needs a secure context (https, or `localhost` while developing). Plain `http://` on a LAN IP won't connect.
+- Needs a secure context (https, or `localhost`). To test from a phone or another computer on your network, run
+  `npx vite --host`: it serves **https** with a self-signed certificate (accept the browser warning once), e.g.
+  `https://192.168.1.20:5173/#test`. Over plain `http://` the game still runs, but solo.
 - Players behind strict NAT need a TURN relay: copy `.env.example` to `.env.local` and fill in `VITE_TURN_*`.
 - Two tabs on one machine work for testing (e.g. two Safari windows on `http://localhost:5173/#test`).
 

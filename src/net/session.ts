@@ -17,6 +17,20 @@ export interface SessionEvents {
 
 type Room = ReturnType<typeof joinRoom>;
 
+/** A room with no peers, for pages that can't do multiplayer (not a secure context). */
+function offlineRoom(): Room {
+  const action = { send: async () => {}, onMessage: () => () => {} };
+  const room = {
+    makeAction: () => action,
+    onPeerJoin: () => () => {},
+    onPeerLeave: () => () => {},
+    onError: () => () => {},
+    getPeers: () => ({}),
+    getSelf: async () => ({ peerId: 'offline' }),
+  };
+  return room as unknown as Room;
+}
+
 /** Optional TURN relay for players who can't connect directly, from VITE_TURN_* in .env.local. */
 function turnConfig() {
   const urls = import.meta.env.VITE_TURN_URLS?.split(',')
@@ -48,7 +62,8 @@ export class Session {
   constructor(roomId: string, hello: Hello, events: SessionEvents) {
     this.roomId = roomId;
     this.profile = hello;
-    this.room = joinRoom({ appId: APP_ID, ...turnConfig() }, roomId);
+    // Trystero needs WebCrypto, which browsers only expose on https (or localhost); stay solo otherwise
+    this.room = (globalThis.isSecureContext ?? true) ? joinRoom({ appId: APP_ID, ...turnConfig() }, roomId) : offlineRoom();
     this.hello = this.room.makeAction<Hello>('hello');
     this.state = this.room.makeAction<Float32Array>('state');
     this.throwAction = this.room.makeAction<ThrowEvent>('throw');

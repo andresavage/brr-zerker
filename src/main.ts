@@ -104,6 +104,10 @@ function remoteFor(peerId: string) {
 
 const nameOf = (peerId: string) => (peerId === session.selfId ? 'you' : (remotes.get(peerId)?.remote.name ?? 'Someone'));
 
+if (!window.isSecureContext) {
+  hud.feed('Multiplayer needs https: open the https:// address (or localhost) to play with others');
+}
+
 const session = new Session(
   roomId,
   { name, look },
