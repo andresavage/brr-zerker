@@ -127,6 +127,7 @@ Players choose a character before each match (and can switch between lives). Dif
 
 - **Penguin · Belly Slide** (6 s cooldown): drops onto its belly and slides fast with very low friction and a smaller hitbox. Can throw while sliding. Chains with ice surfaces.
 - **Polar Bear · Ground Slam** (10 s cooldown): used in the air. Slams down for area damage (30) and big knockback around the landing point.
+- As built (E key / touch Ability button): Belly Slide launches a 15 m/s crouched slide lasting 0.9 s at 0.15 friction; its hitbox stays the same size for now. Ground Slam drops at 28 m/s and hits everyone within 4.5 m of the landing point for 30 damage, with normal hit knockback (the bigger knockback isn't built yet).
 - **Snowman · Pack It On** (passive, as decided):
   - Every snowball hit **still deals damage**, but also adds a **Snowpack** stack (max 5).
   - Each stack gives **+10 temporary health** and **+6% damage**.
