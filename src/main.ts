@@ -8,6 +8,7 @@ import { KeyboardMouse } from './input/keyboardMouse';
 import { isTouchDevice, TouchControls } from './input/touch';
 import { decodeState, encodeState } from './net/protocol';
 import { RemotePlayer } from './net/remotePlayer';
+import { bestMatch, Lobby, lobbyRole, MAX_PLAYERS, shouldMerge, type Listing } from './net/lobby';
 import { Session } from './net/session';
 import { buildArenaView } from './render/arenaView';
 import { PlayerView } from './render/playerView';
@@ -22,9 +23,9 @@ import { Player } from './sim/player';
 import { Snowballs } from './sim/snowballs';
 import { Hud } from './ui/hud';
 import { lookFromLoadout, parseLook } from './content/look';
-import { roomFromUrl } from './ui/identity';
+import { newRoomId, roomFromUrl, setRoomInUrl } from './ui/identity';
 import { loadLoadout } from './ui/loadout';
-import { createMenus } from './ui/menus';
+import { createMenus, type MatchChoice } from './ui/menus';
 import { loadName, saveName } from './ui/playerName';
 import { Footsteps } from './audio/footsteps'; // [fx]
 import { sfx } from './audio/sfx'; // [fx]
@@ -34,6 +35,14 @@ const HORIZONTAL_FOV = 100;
 const MAX_FRAME_TIME = 0.25;
 /** Send movement every other tick (30 Hz). */
 const STATE_SEND_INTERVAL = 2;
+/** Quick match listens to the lobby this long (from when it started listening) before creating a new match. */
+const QUICK_MATCH_WAIT_MS = 4000;
+/** A player who joined a listed match but still sees nobody after this long may be moved to a live one. */
+const JOINED_ALONE_GRACE_MS = 10000;
+/** Leave the lobby once it has not been needed for this long (avoids churn when pausing briefly). */
+const LOBBY_LINGER_MS = 5000;
+/** The standby host starts advertising once the host has missed this long, before WebRTC notices it left. */
+const STANDBY_TAKEOVER_MS = 3500;
 
 await RAPIER.init();
 
@@ -67,14 +76,20 @@ input.yaw = player.yaw;
 let inputActive = false;
 input.onActiveChange = (active) => (inputActive = active);
 
-// Multiplayer: everyone with the same link joins the same peer-to-peer room
+// Multiplayer: a match is a peer-to-peer room. Quick match or the match list picks one (see net/lobby.ts);
+// an invite link (#room) joins that room directly.
 // Name and loadout come from the start screen and locker; these are the saved ones until Play is pressed
 let name = loadName();
 // Save a first-visit random name so the start screen shows the same one
 saveName(name);
 let look = lookFromLoadout(loadLoadout());
-const roomId = roomFromUrl();
-hud.showRoom(roomId, location.href);
+/** Room from an invite link (or the Invite button), joined when the player presses Play. */
+let pendingRoom = roomFromUrl();
+hud.showRoom(pendingRoom ?? 'none yet', location.href);
+/** The match we're in; created when the player joins one, not at startup. */
+let session: Session | null = null;
+/** How we got into the current match: Quick match's matches may merge into a busier one while we're alone. */
+let matchInfo = { quick: false, joinedAt: 0, created: false };
 
 const remotes = new Map<string, { remote: RemotePlayer; view: PlayerView }>();
 const colliderOwners = new Map<number, string>();
@@ -82,7 +97,7 @@ const colliderOwners = new Map<number, string>();
 const scores = new Map<string, number>([['me', 0]]);
 
 function addFreeze(byPeerId: string) {
-  const key = byPeerId === session.selfId ? 'me' : byPeerId;
+  const key = byPeerId === session?.selfId ? 'me' : byPeerId;
   scores.set(key, (scores.get(key) ?? 0) + 1);
   showScores();
 }
@@ -118,32 +133,37 @@ function splatFx(collider: RAPIER.Collider, point: THREE.Vector3, normal: THREE.
   else splats.impact(point, normal);
 }
 
-const nameOf = (peerId: string) => (peerId === session.selfId ? 'you' : (remotes.get(peerId)?.remote.name ?? 'Someone'));
+const nameOf = (peerId: string) => (peerId === session?.selfId ? 'you' : (remotes.get(peerId)?.remote.name ?? 'Someone'));
 
 if (!window.isSecureContext) {
   hud.feed('Multiplayer needs https: open the https:// address (or localhost) to play with others');
 }
 
-const session = new Session(
-  roomId,
-  { name, look },
-  {
+function removeRemote(peerId: string) {
+  const entry = remotes.get(peerId);
+  if (!entry) return;
+  scene.remove(entry.view.group);
+  colliderOwners.delete(entry.remote.collider.handle);
+  entry.remote.dispose(arena);
+  for (const ball of snowballs.active) if (ball.owner === entry.remote.collider) ball.owner = null;
+  remotes.delete(peerId);
+  scores.delete(peerId);
+  greeted.delete(peerId);
+  return entry;
+}
+
+/** Opens a match; the handlers keep the game in sync with the other players in it. */
+function openSession(room: string) {
+  return new Session(room, { name, look }, {
     onPeerJoin(peerId) {
       remoteFor(peerId);
       hud.setPlayerCount(remotes.size + 1);
     },
     onPeerLeave(peerId) {
-      const entry = remotes.get(peerId);
+      const entry = removeRemote(peerId);
       if (!entry) return;
       hud.feed(`${entry.remote.name} left`);
-      scene.remove(entry.view.group);
-      colliderOwners.delete(entry.remote.collider.handle);
-      entry.remote.dispose(arena);
-      for (const ball of snowballs.active) if (ball.owner === entry.remote.collider) ball.owner = null;
-      remotes.delete(peerId);
-      scores.delete(peerId);
       showScores();
-      greeted.delete(peerId);
       hud.setPlayerCount(remotes.size + 1);
     },
     onHello(peerId, hello) {
@@ -168,7 +188,7 @@ const session = new Session(
       sfx.throw({ x: event.origin[0], y: event.origin[1], z: event.origin[2] }); // [fx]
     },
     onHit(peerId, event) {
-      if (event.target !== session.selfId) return;
+      if (event.target !== session?.selfId) return;
       const result = combat.takeHit(hitDamage(event.damage)); // [abilities] thrower's damage, clamped; 20 from older clients
       if (result === 'ignored') return;
       hud.hurt();
@@ -176,7 +196,7 @@ const session = new Session(
       player.knockback(new THREE.Vector3(...event.direction), COMBAT.knockbackSpeed, COMBAT.knockbackLift);
       hud.setHealth(combat.health);
       if (result === 'frozen') {
-        session.sendFreeze({ by: peerId });
+        session?.sendFreeze({ by: peerId });
         addFreeze(peerId);
         hud.feed(`${nameOf(peerId)} froze you!`);
         hud.showFrozen(nameOf(peerId));
@@ -185,17 +205,120 @@ const session = new Session(
     },
     onFreeze(peerId, event) {
       addFreeze(event.by);
-      const by = event.by === session.selfId ? 'You' : nameOf(event.by);
+      const by = event.by === session?.selfId ? 'You' : nameOf(event.by);
       hud.feed(`${by} froze ${nameOf(peerId)}`);
       sfx.otherFrozen(remotes.get(peerId)?.remote.position); // [fx]
     },
-  },
-);
+  });
+}
+
+/** Leaves the current match and clears everything that belonged to it. */
+function leaveMatch() {
+  if (!session) return;
+  session.leave();
+  session = null;
+  for (const peerId of [...remotes.keys()]) removeRemote(peerId);
+  // Other players' snowballs still in the air belong to the old match
+  for (let i = snowballs.active.length - 1; i >= 0; i--) if (!snowballs.active[i].mine) snowballs.active.splice(i, 1);
+  scores.clear();
+  scores.set('me', 0);
+  showScores();
+  hud.setPlayerCount(1);
+}
+
+/** Joins a match (leaving any other one), and points the URL and Invite at it. */
+function joinMatch(room: string, how: { quick?: boolean; created?: boolean } = {}) {
+  clearTimeout(searchTimer);
+  searchTimer = undefined;
+  pendingRoom = null;
+  if (session?.roomId === room) {
+    session.sendHello({ name, look });
+    return;
+  }
+  leaveMatch();
+  session = openSession(room);
+  matchInfo = { quick: !!how.quick, created: !!how.created, joinedAt: performance.now() };
+  setRoomInUrl(room);
+  hud.showRoom(room, location.href);
+  hud.feed(!how.created ? `Joined match ${room}` : how.quick ? 'No open matches yet: started a new one' : 'Started a new match');
+}
+
+// Lobby: lists live matches. Joined while in the menus or searching; in a match only the host (who advertises it)
+// and the standby host stay in it
+let lobby: Lobby | null = new Lobby();
+let lobbyIdleSince = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+
+function currentListing(): Listing | null {
+  if (!session) return null;
+  return { room: session.roomId, players: session.peerCount + 1, hostName: name, map: iglooYard.name, max: MAX_PLAYERS };
+}
+
+/** Quick match: join the fullest open match; if none shows up within a few seconds, start one. */
+function quickMatch() {
+  clearTimeout(searchTimer);
+  lobby ??= new Lobby();
+  const deadline = Math.max(lobby.startedAt + QUICK_MATCH_WAIT_MS, performance.now() + 500);
+  hud.feed('Looking for a match…');
+  const attempt = () => {
+    const best = lobby && bestMatch(lobby.live(), session?.roomId);
+    if (best) joinMatch(best.room, { quick: true });
+    else if (performance.now() >= deadline) joinMatch(newRoomId(), { quick: true, created: true });
+    else searchTimer = setTimeout(attempt, 250);
+  };
+  attempt();
+}
+
+function tickLobby() {
+  const now = performance.now();
+  const role = session ? lobbyRole(session.selfId, session.peerIds) : 'none';
+  if (!session || menus.open || searchTimer !== undefined || role !== 'none') {
+    lobbyIdleSince = 0;
+    lobby ??= new Lobby();
+  } else if (lobby) {
+    lobbyIdleSince ||= now;
+    if (now - lobbyIdleSince > LOBBY_LINGER_MS) {
+      lobby.leave();
+      lobby = null;
+    }
+  }
+  // Someone who just joined a listed match sees nobody for a moment and would wrongly advertise it as 1 player.
+  // The standby also covers for a host that vanished without saying goodbye, so the listing never lapses
+  const settled = matchInfo.created || (session?.peerCount ?? 0) > 0 || now - matchInfo.joinedAt > JOINED_ALONE_GRACE_MS;
+  const covering =
+    role === 'standby' &&
+    !!session &&
+    !!lobby &&
+    now - lobby.startedAt > STANDBY_TAKEOVER_MS * 2 && // give a fresh lobby connection time to hear the host
+    lobby.silentFor(session.roomId) > STANDBY_TAKEOVER_MS;
+  lobby?.advertise((role === 'host' && settled) || covering ? currentListing : null);
+
+  // Alone in a Quick match match while a busier one exists (e.g. two players searched at the same moment): move
+  const mine = currentListing();
+  const graceOver = matchInfo.created || now - matchInfo.joinedAt > JOINED_ALONE_GRACE_MS;
+  if (lobby && mine && matchInfo.quick && mine.players === 1 && graceOver) {
+    const other = bestMatch(lobby.live(), mine.room);
+    if (other && shouldMerge(mine, other)) {
+      hud.feed(`Moving to ${other.hostName}'s match`);
+      joinMatch(other.room, { quick: true });
+    }
+  }
+}
+setInterval(tickLobby, 1000);
+// Say goodbye when the tab closes, so the others (and the lobby) hear it now instead of after a WebRTC timeout
+window.addEventListener('pagehide', () => {
+  session?.leave();
+  lobby?.leave();
+});
+// Coming back via the back/forward cache would find those rooms closed: start fresh
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) location.reload();
+});
 
 hud.setHealth(combat.health);
 showScores();
 const menus = createMenus({
-  onPlay(chosenName, loadout) {
+  onPlay(chosenName, loadout, choice: MatchChoice) {
     name = chosenName;
     look = lookFromLoadout(loadout);
     // [abilities] per-character max health and run speed; the Snowman gets Pack It On
@@ -204,18 +327,52 @@ const menus = createMenus({
     player.speedScale = character.speed;
     player.ability = abilityFor(character.id);
     hud.setHealth(combat.health, combat.maxHealth);
-    session.sendHello({ name, look });
+    if (choice.kind === 'join') joinMatch(choice.room);
+    else if (choice.kind === 'create') joinMatch(newRoomId(), { created: true });
+    else if (session) session.sendHello({ name, look });
+    else if (pendingRoom) joinMatch(pendingRoom);
+    else quickMatch();
     showScores();
     sfx.unlock(); // [fx] the Ready click is the user gesture Safari needs before audio can start
     // Called from the Ready click/tap, so pointer lock and fullscreen are allowed
     input.activate();
   },
-  onParty: (button) => hud.copyInvite(button),
+  onParty(button) {
+    // Inviting before joining a match picks the room now, so the link works and Play takes us there
+    if (!session && !pendingRoom) {
+      pendingRoom = newRoomId();
+      setRoomInUrl(pendingRoom);
+      hud.showRoom(pendingRoom, location.href);
+      menus.refresh();
+    }
+    void hud.copyInvite(button);
+  },
+  matches: () => ({
+    listings: lobby?.live() ?? [],
+    searching: !lobby || performance.now() - lobby.startedAt < QUICK_MATCH_WAIT_MS,
+    current: session?.roomId ?? null,
+  }),
+  playLabel: () => (session || pendingRoom ? 'Play' : 'Quick match'),
 });
 
 // Lets automated browser tests inspect the multiplayer state; stripped from production builds
 // [visualfix] input lets test scripts turn the local player (dev builds only)
-if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat, input } });
+if (import.meta.env.DEV) {
+  Object.assign(window, {
+    brr: {
+      remotes,
+      player,
+      combat,
+      input,
+      get session() {
+        return session;
+      },
+      get lobby() {
+        return lobby;
+      },
+    },
+  });
+}
 if (import.meta.env.DEV) Object.assign(window, { brrFx: { sfx, splats, snowballs, input } }); // [fx]
 
 function fitToWindow() {
@@ -280,7 +437,7 @@ renderer.setAnimationLoop((time) => {
       for (const { remote } of remotes.values()) {
         const direction = remote.frozen ? null : slamHit(player.position, remote.position);
         if (!direction) continue;
-        session.sendHit({ target: remote.id, direction, damage: ABILITY.slam.damage });
+        session?.sendHit({ target: remote.id, direction, damage: ABILITY.slam.damage });
         hud.hitConfirmed(++hits);
       }
     }
@@ -292,21 +449,21 @@ renderer.setAnimationLoop((time) => {
       aimDirection(frame.yaw, frame.pitch);
       snowballs.throw(eye, aim, player.collider, true);
       sfx.throw(); // [fx]
-      session.sendThrow({ origin: [eye.x, eye.y, eye.z], aim: [aim.x, aim.y, aim.z] });
+      session?.sendThrow({ origin: [eye.x, eye.y, eye.z], aim: [aim.x, aim.y, aim.z] });
     }
     snowballs.tick(TICK, (ball, collider, point, normal) => {
       splatFx(collider, point, normal); // [fx]
       const target = colliderOwners.get(collider.handle);
       if (!ball.mine || !target || remotes.get(target)?.remote.frozen) return;
       const { x, y, z } = ball.velocity;
-      session.sendHit({ target, direction: [x, y, z], damage: combat.throwDamage }); // [abilities] damage incl. Snowpack bonus
+      session?.sendHit({ target, direction: [x, y, z], damage: combat.throwDamage }); // [abilities] damage incl. Snowpack bonus
       hud.hitConfirmed(++hits);
       sfx.hitConfirm(); // [fx]
       account.awardCoins(1, 'snowball-hit'); // [account] +1 coin per hit on another player
     });
     arena.step();
 
-    if (++tickCount % STATE_SEND_INTERVAL === 0) {
+    if (++tickCount % STATE_SEND_INTERVAL === 0 && session) {
       session.sendState(
         encodeState(
           now,

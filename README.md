@@ -2,7 +2,7 @@
 
 A browser snowball-fighting game built with [Three.js](https://threejs.org/).
 
-**Play:** https://lmartins18.github.io/brr-zerker/ (share the URL, including the `#room`, to play together) ·
+**Play:** https://lmartins18.github.io/brr-zerker/ (press **Quick match** to join whoever is playing, or share the URL, including the `#room`) ·
 **Slides:** https://lmartins18.github.io/brr-zerker/presentation/
 
 Contributions welcome: fork the repo and open a pull request against `main`.
@@ -46,18 +46,22 @@ src/account/             Optional login (Auth0) + coins: overlay panel, HUD coun
 server/                  Accounts + coins API (Node, Hono, node:sqlite); own package.json and Dockerfile
 docs/SPEC.md             Game spec
 docs/AUTH.md             Accounts setup: Auth0, env vars, running and deploying the API
+docs/MULTIPLAYER.md      How multiplayer and matchmaking work
 ```
 
 ## Multiplayer
 
-Peer-to-peer over WebRTC (Trystero), no game server. The URL hash is the room: share the page link and
-everyone who opens it joins the same match (use **Copy invite link** on the start screen).
+Peer-to-peer over WebRTC (Trystero), no game server. **Quick match** joins the busiest open match (or starts
+one), and **Matches** lists live matches to join; matches are advertised in a shared lobby room. The URL hash is
+always the current match, so **Invite** copies a link that drops friends into your room.
+
+How it all works, from signaling to host election and its limits: **[docs/MULTIPLAYER.md](docs/MULTIPLAYER.md)**.
 
 - Needs a secure context (https, or `localhost`). To test from a phone or another computer on your network, run
   `npx vite --host`: it serves **https** with a self-signed certificate (accept the browser warning once), e.g.
   `https://192.168.1.20:5173/#test`. Over plain `http://` the game still runs, but solo.
 - Players behind strict NAT need a TURN relay: copy `.env.example` to `.env.local` and fill in `VITE_TURN_*`.
-- Two tabs on one machine work for testing (e.g. two Safari windows on `http://localhost:5173/#test`).
+- Two windows on one machine work for testing (e.g. two Safari windows on `http://localhost:5173/`, Quick match in each).
 
 ## Accounts
 

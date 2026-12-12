@@ -1,0 +1,92 @@
+/* Match list: same card look as the start screen. */
+
+.matches {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.matches-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 440px);
+  max-height: 100%;
+}
+
+.matches-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.matches-heading {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--ui-snow);
+  text-shadow: 0 3px 0 var(--ui-ice-dark), 0 6px 14px rgba(15, 79, 128, 0.35);
+}
+
+.matches-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 120px;
+  padding: 10px;
+  overflow-y: auto;
+}
+
+.matches-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.matches-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  background: var(--ui-snow);
+  border: 2px solid var(--ui-line);
+  border-radius: 14px;
+}
+
+.matches-host {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.matches-count {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-ink-soft);
+}
+
+.matches-row .ui-btn {
+  min-width: 76px;
+}
+
+.matches-here {
+  min-width: 76px;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--ui-ice-deep);
+}
+
+.matches-empty {
+  margin: auto;
+  padding: 16px;
+  font-weight: 800;
+  text-align: center;
+  color: var(--ui-ink-soft);
+}
