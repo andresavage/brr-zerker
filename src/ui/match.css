@@ -91,6 +91,16 @@
   font-size: 18px;
 }
 
+/* The warmup line ("waiting for players") wraps inside the narrow card instead of running off the screen */
+.brr-touch #match-timer .mt-round,
+.brr-touch #match-timer .mt-sub {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
 .brr-touch #match-timer.hurry {
   animation-name: mt-pulse-touch;
 }
