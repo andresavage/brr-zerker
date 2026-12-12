@@ -1,6 +1,6 @@
 # Brr-zerker — Game Spec
 
-**Status:** Draft v0.1 · **Last updated:** 2026-12-12
+**Status:** Draft v0.2 · **Last updated:** 2026-12-12
 
 **How to read this:** Section 1 is what's been decided. Everything after it is a **proposal** until confirmed. Numbers are starting values for tuning, not final balance. Things that need a decision are collected in [Open questions](#19-open-questions).
 
@@ -17,6 +17,11 @@
 - **Content:** Unlockables, weapons, cosmetics
 - **Visuals:** Doesn't need to look amazing. **Performance in the browser comes first.**
 - **Controls:** On-screen buttons for touch devices (mobile/tablet), plus desktop
+- **Multiplayer:** Party-game style over the internet. **Players are trusted.** Peer-to-peer WebRTC via Trystero, no game server (see §15.1)
+- **Relay:** Self-hosted TURN relay on the lmartins18.com infrastructure for players who can't connect directly
+- **Physics:** Own Quake-style movement code, with **Rapier** for collision
+- **Camera:** First-person
+- **Build order:** Physics/movement first, then multiplayer
 
 ---
 
@@ -50,7 +55,7 @@ Quake 3 / UT-derived character movement, written as a custom kinematic controlle
 | --- | --- | --- |
 | Run speed | Ground max speed | 10 m/s |
 | Ground accel / friction | Quake-style accelerate + friction | accel 10, friction 6 |
-| Air accel | Low air accel enables **strafe-jumping / bunny hopping** | 1 (plus light air control) |
+| Air accel | Quake 1 / Half-Life style: strong air steering, and turning while strafing gains speed (**strafe-jumping / bunny hopping**) | accel 10, air wish-speed cap 1 m/s |
 | Gravity | Snappy arcs, not floaty | 25 m/s² |
 | Jump | Hold-to-rejump allowed (bhop-friendly) | 8.5 m/s |
 | **Dodge** (UT) | Double-tap a direction (or Dodge key + direction) for a horizontal burst + small hop | 15 m/s, 0.35 s cooldown |
@@ -264,9 +269,10 @@ The HUD and menus are an HTML/CSS overlay on top of the canvas: cheap, crisp at 
 ## 15. Technical architecture
 
 - **Stack:** Three.js, TypeScript, Vite (decided). WebGL2 renderer. WebGPU possible later.
-- **Simulation separate from rendering.** Gameplay (movement, weapons, damage, rules) lives in DOM-free TS modules on a **fixed 60 Hz tick**, with interpolated rendering. This keeps physics consistent and lets a future multiplayer server reuse the same code.
-- **Collision:** capsule vs level mesh using `three-mesh-bvh`. Quake-style slide move (clip velocity against planes) with step-up for stairs.
-- **Projectiles:** swept spheres vs level BVH and player capsules.
+- **Simulation separate from rendering.** Gameplay (movement, weapons, damage, rules) lives in DOM-free TS modules on a **fixed 60 Hz tick**, with interpolated rendering. This keeps physics consistent at any frame rate and makes the movement code unit-testable.
+- **Movement:** own Quake-style code (accelerate, friction, air strafing, dodge, slide). Pure functions in `sim/`, covered by tests.
+- **Collision:** Rapier (`@dimforge/rapier3d-compat`, WASM). The player is a capsule moved by Rapier's kinematic character controller (wall sliding, step-up, slopes, ground snapping). Velocity is clipped to what the controller actually allowed, so running along a wall keeps speed like Quake.
+- **Projectiles:** ray casts from the previous to the next position each tick against the Rapier world (later also player capsules).
 - **Data-driven content:** characters, weapons, pickups and cosmetics defined in data tables for easy tuning.
 - **Proposed layout:**
   ```
@@ -278,13 +284,29 @@ The HUD and menus are an HTML/CSS overlay on top of the canvas: cheap, crisp at 
     ui/        HUD + menus (HTML/CSS overlay)
     audio/
     content/   characters, weapons, cosmetics, maps (data)
-    net/       multiplayer (later)
+    net/       peer-to-peer networking
   public/assets/
   docs/
   ```
 - **Tooling:** ESLint + Prettier, Vitest for `sim/`, GitHub Actions CI (typecheck, test, build).
-- **Hosting:** static hosting (TBD).
-- **Multiplayer (later phase):** authoritative Node server over WebSockets, client-side prediction with reconciliation for your own movement, interpolation for other players, lag-compensated hit detection.
+- **Hosting:** static hosting (TBD). No game server needed.
+
+### 15.1 Multiplayer (peer-to-peer)
+
+Players are trusted, so the design favors simplicity and low latency over cheat resistance.
+
+- **Transport:** WebRTC data channels. Every player connects directly to every other player (full mesh, good up to ~8 players).
+- **Library:** [Trystero](https://github.com/dmotz/trystero) for finding peers and setting up connections. Its default signaling uses free public Nostr relays.
+- **Two channels per peer:**
+  - **Fast channel** (`ordered: false, maxRetransmits: 0`) for position/state updates at ~30 Hz. A lost update is skipped, never waited for. We add this ourselves on the `RTCPeerConnection` Trystero exposes.
+  - **Reliable channel** (Trystero's own) for events: hits, freezes, pickups, chat, match state.
+- **Who decides what:**
+  - Each player **owns their own movement**: simulated locally (instant response), broadcast to others.
+  - The **thrower decides hits**: what you see is what you hit, no lag compensation needed.
+  - One player is the **host**: score, pickups, timer, bots, match start/end. If the host leaves, the next player (lowest peer ID) takes over.
+- **Other players' movement:** rendered ~100 ms in the past and interpolated between updates, so it looks smooth.
+- **Joining:** the host creates a room; others join via a link or room code.
+- **NAT fallback:** a self-hosted **TURN relay** on the lmartins18.com infra for players who can't connect directly. Credentials come from `.env.local` (gitignored), never committed.
 
 ---
 
@@ -300,32 +322,32 @@ Mouse and touch sensitivity, FOV slider (90–120), invert Y, keybinds, crosshai
 | --- | --- | --- |
 | M0 | Scaffold | ✅ Vite + Three.js + TS project, repo |
 | M1 | Movement prototype | First-person Quake-style movement (strafe-jump, dodge, slide) on a greybox Igloo Yard |
-| M2 | Combat core | Snowball primary/alt, health, armor, knockback, hit markers, target dummies |
-| M3 | Characters | Penguin, Polar Bear, Snowman with abilities and the Snowpack buff |
-| M4 | Playable FFA | Bots, pickups, respawns, HUD, scoreboard, match flow |
-| M5 | Touch controls | On-screen joystick and buttons, playable on a phone |
-| M6 | Arsenal | All six weapons, power-ups, Avalanche snow-jumping |
-| M7 | Progression | XP, levels, Snowflakes, unlocks, locker, cosmetics |
-| M8 | Polish | Audio, announcer, settings, quality presets, more maps |
-| M9 | Multiplayer | Online matches (if in scope) |
+| M2 | Multiplayer | Create/join a room by link, see each other move, throw snowballs at each other, across the internet |
+| M3 | Combat core | Snowball primary/alt, health, armor, knockback, hit markers, freezes and respawns |
+| M4 | Characters | Penguin, Polar Bear, Snowman with abilities and the Snowpack buff |
+| M5 | Playable FFA | Bots, pickups, HUD, scoreboard, match flow |
+| M6 | Touch controls | On-screen joystick and buttons, playable on a phone |
+| M7 | Arsenal | All six weapons, power-ups, Avalanche snow-jumping |
+| M8 | Progression | XP, levels, Snowflakes, unlocks, locker, cosmetics |
+| M9 | Polish | Audio, announcer, settings, quality presets, more maps |
 
 ---
 
 ## 18. Out of scope for v1
 
-Real-money purchases, voice chat, map editor, ranked matchmaking, user-generated content, high-fidelity graphics.
+Real-money purchases, voice chat, map editor, ranked matchmaking, anti-cheat, dedicated game servers, user-generated content, high-fidelity graphics.
 
 ---
 
 ## 19. Open questions
 
 1. **Snowman:** a selectable character with a passive buff (as written in §6), or a power-up / transformation any character can get?
-2. **Single-player or multiplayer?** Bots only, online multiplayer, or both? Which comes first?
-3. **Camera:** first-person (true Quake/UT, as assumed here) or third-person (shows off cosmetics)?
-4. **Character stats:** small stat differences (as proposed), or identical stats with only abilities differing?
-5. **Weapons as unlockables:** skins only (as proposed), or unlock actual new weapons through progression?
-6. **Monetization:** none / earned-only (as proposed), or optional purchases later?
-7. **Accounts:** is local saving fine for now, or are logins and cloud saves needed early?
-8. **Audience / tone:** family-friendly ("freeze", no gore), as assumed?
-9. **Hosting:** where should it be deployed (GitHub Pages, Netlify, Cloudflare Pages, itch.io)?
-10. **Bot vs player balance on mobile:** should touch players be matched separately, or mixed with mouse players?
+2. **Character stats:** small stat differences (as proposed), or identical stats with only abilities differing?
+3. **Weapons as unlockables:** skins only (as proposed), or unlock actual new weapons through progression?
+4. **Monetization:** none / earned-only (as proposed), or optional purchases later?
+5. **Accounts:** is local saving fine for now, or are logins and cloud saves needed early?
+6. **Audience / tone:** family-friendly ("freeze", no gore), as assumed?
+7. **Hosting:** where should it be deployed (GitHub Pages, Netlify, Cloudflare Pages, itch.io)?
+8. **Touch vs mouse:** should touch players get aim assist when playing against mouse players?
+
+**Resolved:** multiplayer approach (P2P, trusted players; §15.1), camera (first-person), build order (physics, then multiplayer).
