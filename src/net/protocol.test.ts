@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { abilityFlags, decodeState, encodeState, weaponBits, weaponFromFlags, withAbilityFlags } from './protocol';
+import { abilityFlags, decodeState, encodeState, meleeFlag, weaponBits, weaponFromFlags, withAbilityFlags, withMeleeFlag } from './protocol';
 import { WEAPON_ORDER } from '../content/weapons';
 
 const zero = new Vector3();
@@ -93,5 +93,46 @@ describe('ability animation flags', () => {
   it('reads packets from older clients as neither', () => {
     const old = encodeState(1, zero, zero, 0, 0, true, true, 50, 7, true, true);
     expect(decodeState(old)).toMatchObject({ bellySliding: false, slamming: false });
+  });
+});
+
+// [melee]
+describe('Mitten Smack flag (bit 12)', () => {
+  it('round-trips without disturbing the other flags', () => {
+    const packet = withMeleeFlag(
+      withAbilityFlags(encodeState(1, zero, zero, 0, 0, true, false, 90, 3, true, true, 'avalanche'), true, true),
+      true,
+    );
+    expect(decodeState(packet)).toMatchObject({
+      meleeing: true,
+      bellySliding: true,
+      slamming: true,
+      crouching: true,
+      frozen: false,
+      stacks: 3,
+      invisible: true,
+      brrzerk: true,
+      weapon: 'avalanche',
+      health: 90,
+    });
+    const off = decodeState(withMeleeFlag(encodeState(1, zero, zero, 0, 0, false, false, 100), false))!;
+    expect(off.meleeing).toBe(false);
+  });
+
+  it('uses bit 12 only', () => {
+    const packet = encodeState(1, zero, zero, 0, 0, false, false, 100);
+    packet[9] = 0b111111111111; // bits 0-11, all already in use
+    withMeleeFlag(packet, true);
+    expect(packet[9]).toBe(0b1111111111111);
+    expect(meleeFlag(1 << 12)).toBe(true);
+    expect(meleeFlag(0b111111111111)).toBe(false);
+    expect(abilityFlags(1 << 12)).toEqual({ bellySliding: false, slamming: false });
+    expect(weaponFromFlags(1 << 12)).toBe('snowball');
+  });
+
+  it('reads packets from older clients as not swinging', () => {
+    const old = encodeState(1, zero, zero, 0, 0, true, true, 50, 7, true, true, 'snowbomb');
+    old[9] = old[9] | (1 << 10) | (1 << 11);
+    expect(decodeState(old)).toMatchObject({ meleeing: false, bellySliding: true, slamming: true });
   });
 });

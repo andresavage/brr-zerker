@@ -6,7 +6,7 @@ import { iglooYard } from './content/maps/iglooYard';
 import type { InputDevice } from './input/device';
 import { KeyboardMouse } from './input/keyboardMouse';
 import { isTouchDevice, TouchControls } from './input/touch';
-import { decodeState, encodeState, withAbilityFlags } from './net/protocol'; // [abilityanim] withAbilityFlags
+import { decodeState, encodeState, withAbilityFlags, withMeleeFlag } from './net/protocol'; // [abilityanim] withAbilityFlags, [melee] withMeleeFlag
 import { RemotePlayer } from './net/remotePlayer';
 import { bestMatch, Lobby, lobbyRole, MAX_PLAYERS, shouldMerge, type Listing } from './net/lobby';
 import { Session } from './net/session';
@@ -49,6 +49,8 @@ import { MatchHud } from './ui/matchHud'; // [match]
 import { approach, lurchCurve, SLAM_LURCH, slamShake, SLIDE_BLEND_RATE, slideCamera } from './render/abilityPose'; // [abilityanim]
 import { Viewmodel } from './render/viewmodel'; // [viewmodel]
 import { CanvasFit, verticalFov } from './render/canvasFit'; // [pwafix]
+import { MELEE, meleeCandidates, meleePush, MeleeTimer } from './sim/melee'; // [melee]
+import { PLAYER } from './sim/constants'; // [melee]
 
 
 const HORIZONTAL_FOV = 100;
@@ -281,6 +283,14 @@ const sprayBack = new THREE.Vector3();
 let sprayBudget = 0;
 /** [abilityanim] What each remote was doing last frame, to play their whoosh and dive whistle once. */
 const remoteAbility = new WeakMap<RemotePlayer, { sliding: boolean; diving: boolean }>();
+
+// [melee] Mitten Smack (Q / middle mouse / Smack button): cooldown and the swing others see (state bit 12)
+const melee = new MeleeTimer();
+/** [melee] Whether each remote was mid-smack last frame, to play their whoosh once. */
+const remoteMelee = new WeakMap<RemotePlayer, boolean>();
+const meleeRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
+const fistAt = new THREE.Vector3();
+const fistNormal = new THREE.Vector3();
 
 /** [weapons] The player a projectile just hit directly, so its splash doesn't count them twice. */
 let directHit: { ball: Snowball; target: string } | null = null;
@@ -614,6 +624,7 @@ if (import.meta.env.DEV) {
       streakFreeze, // [streaks]
       matchSync, // [match]
       matchHud, // [match]
+      melee, // [melee]
       get session() {
         return session;
       },
@@ -653,6 +664,66 @@ function aimDirection(yaw: number, pitch: number) {
   return aim.set(-Math.sin(yaw) * cos, Math.sin(pitch), -Math.cos(yaw) * cos);
 }
 
+
+/** [melee] Nothing solid between `from` and `to`, like a snowball's flight: players don't block, the arena does. */
+function clearLine(from: THREE.Vector3, to: [number, number, number]) {
+  const dx = to[0] - from.x;
+  const dy = to[1] - from.y;
+  const dz = to[2] - from.z;
+  const length = Math.hypot(dx, dy, dz);
+  if (length < 1e-3) return true;
+  meleeRay.origin = { x: from.x, y: from.y, z: from.z };
+  meleeRay.dir = { x: dx / length, y: dy / length, z: dz / length };
+  const notPlayer = (collider: RAPIER.Collider) => !colliderOwners.has(collider.handle);
+  return !arena.world.castRay(meleeRay, length, true, undefined, undefined, player.collider, undefined, notPlayer);
+}
+
+/**
+ * [melee] Smack the player nearest the crosshair within reach, if no wall is in the way. Only the attacker decides,
+ * like throws. Snowpack and Brr-zerk scale the damage the same way they scale a throw's.
+ */
+function smack(yaw: number, pitch: number) {
+  combat.onFire(); // spawn protection ends, as it does on a throw
+  const forward = aimDirection(yaw, pitch);
+  const now = performance.now();
+  let best: { remote: RemotePlayer; point: [number, number, number]; angle: number } | null = null;
+  for (const { remote } of remotes.values()) {
+    if (remote.frozen || !remote.visible || !remote.isActive(now)) continue;
+    for (const candidate of meleeCandidates(eye, forward, remote.position)) {
+      if (best && candidate.angle >= best.angle) break;
+      if (!clearLine(eye, candidate.point)) continue;
+      best = { remote, point: candidate.point, angle: candidate.angle };
+      break;
+    }
+  }
+  sfx.meleeSwing();
+  viewmodel.melee();
+  if (best) {
+    const power = (combat.throwDamage / COMBAT.snowballDamage) * buffs.damageMultiplier;
+    session?.sendHit({
+      target: best.remote.id,
+      direction: meleePush(player.position, best.remote.position, forward),
+      damage: MELEE.damage * power,
+      knockback: MELEE.knockback,
+    });
+    hud.hitConfirmed(++hits);
+    sfx.meleeThud();
+    sfx.hitConfirm();
+    account.awardCoins(1, 'melee-hit'); // [account] like a snowball hit
+    // Snow bursts off them, on the side facing us
+    fistAt.set(...best.point).addScaledVector(forward, -PLAYER.radius);
+    fistNormal.copy(forward).negate();
+  } else {
+    // Whiff: the snow packed on the mitten puffs off at full reach
+    fistAt.copy(eye).addScaledVector(forward, 1.3);
+    fistAt.y -= 0.2;
+    fistNormal.copy(forward).multiplyScalar(0.4).add(new THREE.Vector3(0, 1, 0)).normalize();
+  }
+  const at = fistAt.clone();
+  const normal = fistNormal.clone();
+  setTimeout(() => splats.puff(at, normal), 60); // as the fist reaches full extension
+}
+
 const ORBIT_RADIUS = 22;
 const ORBIT_SPEED = 0.08;
 let orbitAngle = 0;
@@ -675,7 +746,7 @@ renderer.setAnimationLoop((time) => {
     // Frozen players can still look around, but can't move or throw
     const sampled = input.sample();
     const frame = combat.frozen || matchSync.holdsInput // [match] the countdown and winner screen hold you in place
-      ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false, ability: false, fireHeld: false, weapon: undefined } // [abilities] ability, [weapons] fireHeld/weapon
+      ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false, ability: false, fireHeld: false, weapon: undefined, melee: false } // [abilities] ability, [weapons] fireHeld/weapon, [melee]
       : sampled;
     if (combat.tick(TICK)) {
       player.respawn(spawnAway()); // [match] away from the others
@@ -685,6 +756,7 @@ renderer.setAnimationLoop((time) => {
       hud.setHealth(combat.health);
       hud.hideFrozen();
       arsenal.reset(); // [weapons] each life starts with only the Snowball
+      melee.reset(); // [melee]
       sfx.respawn(); // [fx]
     }
     previousEye.copy(eye);
@@ -725,6 +797,8 @@ renderer.setAnimationLoop((time) => {
     sfx.movement(player.events); // [fx]
     footsteps.tickLocal(player.velocity, player.grounded && !player.sliding, arena.isOnIce(player.position), TICK); // [fx]
     footsteps.tickRemotes(remotes.values(), TICK); // [fx]
+    // [melee] Mitten Smack: any weapon in hand, no ammo; not while frozen or held by the match countdown / end screen
+    if (melee.update(TICK, !!frame.melee, !combat.frozen && !matchSync.holdsInput && !menus.open)) smack(frame.yaw, frame.pitch);
     // [weapons] switch, then fire whatever is in hand at its own rate
     if (frame.weapon !== undefined) arsenal.select(frame.weapon);
     arsenal.tick(TICK);
@@ -756,7 +830,7 @@ renderer.setAnimationLoop((time) => {
     arena.step();
 
     if (++tickCount % STATE_SEND_INTERVAL === 0 && session) {
-      session.sendState(withAbilityFlags( // [abilityanim] belly slide and slam bits
+      session.sendState(withMeleeFlag(withAbilityFlags( // [abilityanim] belly slide and slam bits
         encodeState(
           now,
           player.position,
@@ -772,7 +846,7 @@ renderer.setAnimationLoop((time) => {
           arsenal.current, // [viewmodel] shown in our hand on their screens
         ),
         player.bellySlide > 0, player.slamShown, // [abilityanim]
-      ));
+      ), melee.swinging)); // [melee] bit 12 while the jab shows
     }
     accumulator -= TICK;
   }
@@ -824,6 +898,9 @@ renderer.setAnimationLoop((time) => {
     if (shown && remote.slamPhase === 'dive' && !seen.diving) sfx.slamDive(remote.position);
     if (remote.takeSlamImpact() && shown) slamImpactFx(remote.position);
     remoteAbility.set(remote, { sliding: remote.bellySliding, diving: remote.slamPhase === 'dive' });
+    // [melee] their Mitten Smack: a whoosh where they are (the hit itself arrives as a hit event)
+    if (shown && remote.meleeing && !remoteMelee.get(remote)) sfx.meleeSwing(remote.position);
+    remoteMelee.set(remote, remote.meleeing);
   }
   sky.update(frameTime);
   sfx.setListener(camera.position, camera.rotation.y); // [fx]

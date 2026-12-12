@@ -8,7 +8,7 @@ const STICK_RADIUS = 60;
 /** A Crouch press held longer than this acts like holding C: let go and you stand up. A quick tap toggles. */
 const CROUCH_HOLD_MS = 300;
 
-type Button = 'fire' | 'jump' | 'dodge' | 'crouch' | 'ability' | 'weapon';
+type Button = 'fire' | 'jump' | 'dodge' | 'crouch' | 'ability' | 'weapon' | 'melee';
 type Role = 'stick' | 'look' | Button;
 
 const BUTTONS: { button: Button; label: string }[] = [
@@ -18,11 +18,12 @@ const BUTTONS: { button: Button; label: string }[] = [
   { button: 'crouch', label: 'Crouch' },
   { button: 'ability', label: 'Ability' },
   { button: 'weapon', label: 'Swap' },
+  { button: 'melee', label: 'Smack' }, // [melee] Mitten Smack
 ];
 
 const HINTS =
   'Left thumb: move · Right side: drag to look · Fire: tap to throw, hold to keep throwing, drag to aim · ' +
-  'Swap: next weapon · ' +
+  'Swap: next weapon · Smack: mitten melee, any weapon · ' +
   'Jump: hold to bunny hop · Dodge goes the way you move · Crouch: tap to toggle, hold to slide · ' +
   'Drag from any button to keep aiming';
 
@@ -64,6 +65,7 @@ export class TouchControls implements InputDevice {
   private pendingFire = false;
   private pendingAbility = false;
   private pendingWeapon = false;
+  private pendingMelee = false; // [melee]
 
   constructor(target: HTMLElement) {
     document.documentElement.classList.add('brr-touch');
@@ -137,6 +139,7 @@ export class TouchControls implements InputDevice {
       fireHeld: this.isHeld('fire'),
       weapon: this.pendingWeapon ? 'next' : undefined,
       ability: this.pendingAbility,
+      melee: this.pendingMelee, // [melee]
       yaw: this.yaw,
       pitch: this.pitch,
     };
@@ -144,6 +147,7 @@ export class TouchControls implements InputDevice {
     this.pendingFire = false;
     this.pendingAbility = false;
     this.pendingWeapon = false;
+    this.pendingMelee = false;
     return frame;
   }
 
@@ -222,6 +226,8 @@ export class TouchControls implements InputDevice {
       this.pendingAbility = true;
     } else if (button === 'weapon') {
       this.pendingWeapon = true;
+    } else if (button === 'melee') {
+      this.pendingMelee = true;
     } else if (button === 'dodge') {
       this.pendingDodge = dodgeDirection(this.stick);
     } else if (button === 'crouch') {
@@ -284,6 +290,7 @@ export class TouchControls implements InputDevice {
     this.pendingDodge = null;
     this.pendingFire = false;
     this.pendingWeapon = false;
+    this.pendingMelee = false;
     this.resetStick();
     this.updateButtons();
     this.root.classList.toggle('playing', active);

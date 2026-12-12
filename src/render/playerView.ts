@@ -8,7 +8,7 @@ import type { WeaponId } from '../content/pickups'; // [viewmodel]
 import type { CharacterId } from '../content/characters'; // [viewmodel]
 import { TRAPPERS } from './characters/trapper'; // [viewmodel]
 import { buildWeaponModel } from './pickupModels'; // [viewmodel]
-import { isThrown, RECOIL, recoilCurve, THROW_TIME, throwPose } from './viewmodelMath'; // [viewmodel]
+import { isThrown, meleePose, RECOIL, recoilCurve, THROW_TIME, throwPose } from './viewmodelMath'; // [viewmodel] [melee] meleePose
 
 /** What the view needs from a player each frame; `RemotePlayer` provides it. */
 export interface PlayerPose {
@@ -20,6 +20,8 @@ export interface PlayerPose {
   readonly bellySliding?: boolean;
   /** [abilityanim] Bear Ground Slam: diving, or just landed. */
   readonly slamPhase?: SlamPhase;
+  /** [melee] Mitten Smack: jabbing with the right arm. */
+  readonly meleeing?: boolean;
   /** Frozen players are hidden until they respawn. */
   readonly frozen: boolean;
   /** [abilities] Snowman Snowpack stacks: the whole player grows with each one. */
@@ -124,6 +126,9 @@ export class PlayerView {
   private diveBlend = 0;
   private impactAt = -Infinity;
   private lastSlamPhase: SlamPhase = 'none';
+  // [melee] when their Mitten Smack was first seen, to play the jab once per smack
+  private meleeAt = -Infinity;
+  private wasMeleeing = false;
   // [powerups] Whiteout swaps every mesh to GHOST; originals are kept to swap back.
   private ghosted = false;
   private readonly originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
@@ -232,6 +237,7 @@ export class PlayerView {
     this.setHeldWeapon(pose.weapon ?? 'snowball'); // [viewmodel]
     this.poseHeld(dt, pose.pitch ?? 0); // [viewmodel]
     this.abilityPose(pose, now, dt); // [abilityanim]
+    this.meleeJab(pose, now); // [melee]
 
     // [abilities] Snowpack growth, eased; scales about the feet, name tag included
     this.growth = THREE.MathUtils.damp(this.growth, packScale(pose.stacks ?? 0), 8, dt || 1);
@@ -304,6 +310,27 @@ export class PlayerView {
       joint.rotation.z = joint.rotation.z * keep + side * p.armSpread;
     }
     for (const { joint } of this.rig.legs) joint.rotation.x = joint.rotation.x * keep + p.legX;
+  }
+
+  /**
+   * [melee] Mitten Smack: the right arm jabs straight out, the shoulder twists into it and the body lunges a step.
+   * Runs last, on top of the held-weapon and ability poses.
+   */
+  private meleeJab(pose: PlayerPose, now: number) {
+    const meleeing = !!pose.meleeing;
+    if (meleeing && !this.wasMeleeing) this.meleeAt = now;
+    this.wasMeleeing = meleeing;
+    const jab = meleePose(now - this.meleeAt).jab;
+    this.model.rotation.y = 0.4 * jab; // right shoulder (-x) forward
+    if (jab <= 0) return;
+    this.model.position.z += 0.18 * jab;
+    const arm = this.rig.arms.find((a) => a.side === -1);
+    if (!arm) return;
+    const lean = Math.sign(this.grip.raise) || -1;
+    const out = lean * 0.8 * jab;
+    arm.joint.rotation.x += out;
+    arm.joint.rotation.z = 0;
+    this.heldWeapon.rotation.x -= out * 0.6; // keep the weapon from pointing at the ground
   }
 
   /** Legs and arms swing with the walk phase; arms sway out with the idle breathing. */

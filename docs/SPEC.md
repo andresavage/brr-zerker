@@ -221,7 +221,8 @@ All devices map to the same **actions**, so game code never reads raw keys.
 | Crouch / slide | C (not Ctrl: Ctrl+W closes the browser tab) |
 | Primary / alt fire | Left / right mouse |
 | Ability | E |
-| Weapons | 1–6, mouse wheel, Q = last weapon |
+| Melee (Mitten Smack) | Q or middle mouse |
+| Weapons | 1–6, mouse wheel, X = last weapon |
 | Scoreboard / menu | Tab / Esc |
 
 All bindings are rebindable.

@@ -34,6 +34,8 @@ export class RemotePlayer {
   /** [abilityanim] Penguin Belly Slide, and the Bear Ground Slam phase (diving, or just landed). */
   bellySliding = false;
   slamPhase: SlamPhase = 'none';
+  /** [melee] Mitten Smack swing in progress. */
+  meleeing = false;
   /** [abilityanim] Set when a slam's landing is first seen; takeSlamImpact() consumes it. */
   private slamImpactPending = false;
   private slamImpactSeen = false;
@@ -134,6 +136,7 @@ export class RemotePlayer {
     const nearest = alpha < 0.5 ? a : b;
     // [abilityanim] one impact per slam: the first landed state of a slam, until its flag goes off again
     this.bellySliding = !!nearest.bellySliding;
+    this.meleeing = !!nearest.meleeing; // [melee]
     this.slamPhase = slamPhase(!!nearest.slamming, nearest.velocity[1]);
     if (this.slamPhase === 'impact' && !this.slamImpactSeen) this.slamImpactPending = this.slamImpactSeen = true;
     if (this.slamPhase !== 'impact') this.slamImpactSeen = false;

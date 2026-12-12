@@ -16,6 +16,8 @@ export interface InputFrame {
   weapon?: number | 'next' | 'prev';
   /** Character ability pressed this tick (E / touch button). Optional so older frame builders still type-check. */
   ability?: boolean;
+  /** [melee] Mitten Smack pressed this tick (Q / middle mouse / the Smack button). */
+  melee?: boolean;
   yaw: number;
   pitch: number;
 }

@@ -12,6 +12,7 @@ const state = (time: number): PlayerState => ({
   pitch: 0,
   bellySliding: false, // [abilityanim]
   slamming: false, // [abilityanim]
+  meleeing: false, // [melee]
   crouching: false,
   frozen: false,
   health: 100,
