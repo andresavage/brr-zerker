@@ -1,0 +1,454 @@
+/* [streaks] Freeze-streak splashes: icy gradient titles with a frost outline over a snowflake burst. They slam in
+   above the crosshair, hold, then shatter. Pure CSS; ui/splash.ts builds the elements. */
+
+#splash {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--safe-top, 0px) + 11vh);
+  display: grid;
+  justify-items: center;
+  pointer-events: none;
+  --fs: clamp(28px, min(6.6vw, 11.5vh), 84px);
+}
+
+.splash {
+  grid-area: 1 / 1;
+  font-size: var(--fs);
+  --c1: #ffffff;
+  --c2: #e4f6ff;
+  --c3: #9bdcff;
+  --c4: #3fa9ea;
+  --edge: #0b2d4d;
+  --glow: rgba(140, 215, 255, 0.9);
+  --k: 0.7;
+}
+
+.splash.size-mid {
+  font-size: calc(var(--fs) * 0.6);
+}
+
+.splash.size-small {
+  font-size: calc(var(--fs) * 0.42);
+  --k: 0.3;
+}
+
+.splash.lvl-2 {
+  --c3: #86e6ff;
+  --c4: #12a3df;
+  --glow: rgba(110, 230, 255, 0.95);
+  --k: 0.85;
+}
+
+.splash.lvl-3 {
+  --c2: #e8f0ff;
+  --c3: #8db8ff;
+  --c4: #2c68e0;
+  --edge: #0a1d48;
+  --glow: rgba(110, 160, 255, 0.95);
+  --k: 1;
+}
+
+.splash.lvl-4 {
+  --c2: #efe9ff;
+  --c3: #b7a4ff;
+  --c4: #6548e6;
+  --edge: #170c45;
+  --glow: rgba(170, 140, 255, 0.95);
+  --k: 1.25;
+}
+
+.splash.lvl-5 {
+  --c2: #d6fcff;
+  --c3: #6ff0ff;
+  --c4: #c23cff;
+  --edge: #24083f;
+  --glow: rgba(220, 120, 255, 0.95);
+  --k: 1.6;
+}
+
+.splash-body {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: splash-slam 0.34s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.size-small .splash-body {
+  padding: 0.2em 1.6em 0.3em;
+  background: linear-gradient(90deg, transparent, rgba(8, 36, 64, 0.6) 18%, rgba(8, 36, 64, 0.6) 82%, transparent);
+  animation-name: splash-drop;
+}
+
+/* ---- Burst behind the title: rays, a snowflake and flying ice shards ---- */
+
+.splash-fx {
+  position: absolute;
+  left: 50%;
+  top: 0.62em;
+  width: 0;
+  height: 0;
+  z-index: -1;
+}
+
+.splash-rays {
+  position: absolute;
+  width: 3.4em;
+  height: 3.4em;
+  left: -1.7em;
+  top: -1.7em;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, 0.75) 0deg 5deg, transparent 5deg 22.5deg);
+  -webkit-mask-image: radial-gradient(circle, #000 12%, rgba(0, 0, 0, 0.5) 35%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 12%, rgba(0, 0, 0, 0.5) 35%, transparent 68%);
+  filter: drop-shadow(0 0 0.1em var(--glow));
+  animation: splash-rays 1.8s ease-out both;
+}
+
+.size-small .splash-rays,
+.size-small .splash-flake {
+  display: none;
+}
+
+.splash-flake {
+  position: absolute;
+  width: 2em;
+  height: 2em;
+  left: -1em;
+  top: -1em;
+  filter: drop-shadow(0 0 0.08em var(--glow));
+  animation: splash-flake 1.8s ease-out both;
+}
+
+.size-small .splash-flake {
+  width: 1.6em;
+  height: 1.6em;
+  left: -0.8em;
+  top: -0.8em;
+}
+
+.splash-flake b {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 0.07em;
+  height: 100%;
+  margin-left: -0.035em;
+  border-radius: 0.04em;
+  background: linear-gradient(#fff, var(--c3) 50%, #fff);
+}
+
+.splash-flake b:nth-child(2) {
+  transform: rotate(60deg);
+}
+
+.splash-flake b:nth-child(3) {
+  transform: rotate(120deg);
+}
+
+.splash-flake b::before,
+.splash-flake b::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 0.26em;
+  height: 0.26em;
+  margin-left: -0.13em;
+  border-left: 0.07em solid #fff;
+  border-top: 0.07em solid #fff;
+  box-sizing: border-box;
+}
+
+.splash-flake b::before {
+  top: 0.2em;
+  transform: rotate(45deg);
+}
+
+.splash-flake b::after {
+  bottom: 0.2em;
+  transform: rotate(225deg);
+}
+
+.splash-shard {
+  position: absolute;
+  left: -0.05em;
+  top: -0.2em;
+  width: 0.1em;
+  height: 0.4em;
+  background: linear-gradient(#fff, var(--c3));
+  clip-path: polygon(50% 0, 100% 45%, 50% 100%, 0 45%);
+  opacity: 0;
+  animation: splash-shard 0.75s cubic-bezier(0.1, 0.7, 0.3, 1) 0.1s both;
+}
+
+/* ---- Title: an outline layer under a gradient layer; three pieces for the shatter ---- */
+
+.splash-title {
+  position: relative;
+  display: grid;
+  font: italic 900 1em/1 'Arial Black', 'Helvetica Neue', Impact, system-ui, sans-serif;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  animation: splash-shake 0.34s linear 0.16s both;
+}
+
+.splash-title > span {
+  grid-area: 1 / 1;
+  display: grid;
+  padding: 0.12em 0.3em 0.16em;
+}
+
+.splash-title .stroke,
+.splash-title .fill {
+  grid-area: 1 / 1;
+}
+
+.splash-title .stroke {
+  color: var(--edge);
+  -webkit-text-stroke: 0.17em var(--edge);
+  text-shadow:
+    0 0 0.35em var(--glow),
+    0 0.07em 0 var(--edge);
+}
+
+.splash-title .fill {
+  background: linear-gradient(180deg, var(--c1) 8%, var(--c2) 40%, var(--c3) 54%, var(--c4) 82%, var(--c2) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+.splash-title .piece {
+  opacity: 0;
+}
+
+/* A glow clipped to a piece would show its straight edges */
+.splash-title .piece .stroke {
+  text-shadow: 0 0.07em 0 var(--edge);
+}
+
+.splash-title .p0 {
+  clip-path: polygon(0 0, 36% 0, 30% 38%, 41% 62%, 33% 100%, 0 100%);
+}
+
+.splash-title .p1 {
+  clip-path: polygon(36% 0, 69% 0, 75% 34%, 63% 58%, 71% 100%, 33% 100%, 41% 62%, 30% 38%);
+}
+
+.splash-title .p2 {
+  clip-path: polygon(69% 0, 100% 0, 100% 100%, 71% 100%, 63% 58%, 75% 34%);
+}
+
+.splash-sub {
+  margin-top: 0.05em;
+  font: 800 0.27em/1.2 system-ui, -apple-system, sans-serif;
+  letter-spacing: 0.06em;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow:
+    0 0 0.25em var(--edge),
+    0 0.08em 0 var(--edge),
+    0 0 0.8em var(--glow);
+  animation: splash-sub-in 0.3s ease-out 0.18s both;
+}
+
+.size-mid .splash-sub {
+  font-size: 0.42em;
+}
+
+.size-small .splash-sub {
+  font-size: 0.5em;
+  margin-top: 0;
+}
+
+/* ---- Exit: the title shatters into its pieces, everything else fades ---- */
+
+.out .splash-title .whole {
+  visibility: hidden;
+}
+
+.out .splash-title .piece {
+  opacity: 1;
+  animation: 0.5s cubic-bezier(0.4, 0, 0.9, 0.6) both;
+}
+
+.out .p0 {
+  animation-name: splash-p0 !important;
+}
+
+.out .p1 {
+  animation-name: splash-p1 !important;
+}
+
+.out .p2 {
+  animation-name: splash-p2 !important;
+}
+
+.out .splash-fx,
+.out .splash-sub {
+  animation: splash-fade 0.3s ease-in both;
+}
+
+.size-small.out .splash-body {
+  animation: splash-fade 0.45s ease-in both;
+}
+
+.out.fast .splash-title .piece {
+  animation-duration: 0.25s;
+}
+
+.out.fast .splash-fx,
+.out.fast .splash-sub {
+  animation-duration: 0.15s;
+}
+
+@keyframes splash-slam {
+  0% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(0.88);
+    opacity: 1;
+  }
+  72% {
+    transform: scale(1.07);
+  }
+  88% {
+    transform: scale(0.98);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes splash-drop {
+  0% {
+    transform: translateY(-0.8em) scale(1.3);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(0.08em) scale(0.97);
+    opacity: 1;
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes splash-shake {
+  0%,
+  100% {
+    transform: none;
+  }
+  15% {
+    transform: translate(calc(-0.06em * var(--k)), calc(0.025em * var(--k))) rotate(calc(-1deg * var(--k)));
+  }
+  35% {
+    transform: translate(calc(0.05em * var(--k)), calc(-0.03em * var(--k))) rotate(calc(0.8deg * var(--k)));
+  }
+  55% {
+    transform: translate(calc(-0.035em * var(--k)), calc(0.02em * var(--k)));
+  }
+  75% {
+    transform: translate(calc(0.02em * var(--k)), calc(-0.01em * var(--k)));
+  }
+}
+
+@keyframes splash-rays {
+  0% {
+    transform: scale(0.2) rotate(0deg);
+    opacity: 0;
+  }
+  25% {
+    transform: scale(1.15) rotate(18deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(50deg);
+    opacity: 0.7;
+  }
+}
+
+@keyframes splash-flake {
+  0% {
+    transform: scale(0.3) rotate(-120deg);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1.12) rotate(8deg);
+    opacity: 0.6;
+  }
+  100% {
+    transform: scale(1) rotate(40deg);
+    opacity: 0.38;
+  }
+}
+
+@keyframes splash-shard {
+  0% {
+    transform: rotate(var(--a)) translateY(-0.4em) scale(var(--s));
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) scale(var(--s));
+    opacity: 0;
+  }
+}
+
+@keyframes splash-sub-in {
+  from {
+    transform: translateY(-0.5em);
+    opacity: 0;
+  }
+}
+
+@keyframes splash-fade {
+  to {
+    opacity: 0;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes splash-p0 {
+  to {
+    transform: translate(-0.55em, 0.4em) rotate(-14deg);
+    opacity: 0;
+  }
+}
+
+@keyframes splash-p1 {
+  to {
+    transform: translate(0.05em, 0.6em) rotate(5deg);
+    opacity: 0;
+  }
+}
+
+@keyframes splash-p2 {
+  to {
+    transform: translate(0.6em, 0.32em) rotate(13deg);
+    opacity: 0;
+  }
+}
+
+/* Touch: below the pause button, smaller, and still well above the crosshair */
+.brr-touch #splash {
+  top: calc(var(--safe-top, 0px) + 64px);
+  --fs: clamp(22px, min(5.4vw, 10.5vh), 60px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash {
+    --k: 0;
+  }
+  .splash-rays,
+  .splash-flake {
+    animation-duration: 0.01s;
+  }
+}

@@ -41,6 +41,9 @@ import { Footsteps } from './audio/footsteps'; // [fx]
 import { sfx } from './audio/sfx'; // [fx]
 import { SplatView } from './render/splatView'; // [fx]
 import { PickupView } from './render/pickupView'; // [pickupfx]
+import { ME, Streaks } from './sim/streaks'; // [streaks]
+import { SplashView } from './ui/splash'; // [streaks]
+
 
 const HORIZONTAL_FOV = 100;
 const MAX_FRAME_TIME = 0.25;
@@ -126,8 +129,17 @@ function addFreeze(byPeerId: string) {
   showScores();
 }
 
+/** Players we've heard from recently, plus us. Silent ones (crashed, dropped, backgrounded) don't count. */
+function activePlayerCount(now = performance.now()) {
+  let count = 1;
+  for (const { remote } of remotes.values()) if (remote.isActive(now)) count++;
+  return count;
+}
+
 function showScores() {
-  const rows = [...scores].map(([key, score]) => ({
+  const now = performance.now();
+  const visible = [...scores].filter(([key]) => key === 'me' || (remotes.get(key)?.remote.isActive(now) ?? false));
+  const rows = visible.map(([key, score]) => ({
     name: key === 'me' ? name : (remotes.get(key)?.remote.name ?? 'Someone'),
     score,
     me: key === 'me',
@@ -203,6 +215,20 @@ function splashBurst(ball: Snowball, point: THREE.Vector3) {
 
 const nameOf = (peerId: string) => (peerId === session?.selfId ? 'you' : (remotes.get(peerId)?.remote.name ?? 'Someone'));
 
+// [streaks] Multi-freezes, sprees and First Frost: splashes with a stinger and the announcer
+const streaks = new Streaks();
+const splash = new SplashView(document.querySelector<HTMLElement>('#hud')!);
+splash.onShow = (s) => {
+  sfx.stinger(s.level);
+  if (s.say) sfx.announce(s.say);
+};
+splash.onCut = () => sfx.cancelAnnounce();
+/** [streaks] A freeze anywhere in the match (by / victim: a peer id, or ME). */
+function streakFreeze(by: string, victim: string) {
+  const nameFor = (id: string) => (id === ME ? name : (remotes.get(id)?.remote.name ?? 'Someone'));
+  splash.show(streaks.freeze({ by, victim, byName: nameFor(by), victimName: nameFor(victim), now: performance.now() / 1000 }));
+}
+
 if (!window.isSecureContext) {
   hud.feed('Multiplayer needs https: open the https:// address (or localhost) to play with others');
 }
@@ -220,19 +246,30 @@ function removeRemote(peerId: string) {
   return entry;
 }
 
+let presenceKey = '';
+/** Once a second: if anyone went quiet or came back, refresh the scoreboard and player count. */
+setInterval(() => {
+  const now = performance.now();
+  const key = [...remotes].map(([id, { remote }]) => `${id}:${remote.isActive(now) ? 1 : 0}`).join(',');
+  if (key === presenceKey) return;
+  presenceKey = key;
+  showScores();
+  if (session) hud.setPlayerCount(activePlayerCount(now));
+}, 1000);
+
 /** Opens a match; the handlers keep the game in sync with the other players in it. */
 function openSession(room: string) {
   return new Session(room, { name, look }, {
     onPeerJoin(peerId) {
       remoteFor(peerId);
-      hud.setPlayerCount(remotes.size + 1);
+      hud.setPlayerCount(activePlayerCount());
     },
     onPeerLeave(peerId) {
       const entry = removeRemote(peerId);
       if (!entry) return;
       hud.feed(`${entry.remote.name} left`);
       showScores();
-      hud.setPlayerCount(remotes.size + 1);
+      hud.setPlayerCount(activePlayerCount());
     },
     onHello(peerId, hello) {
       const { remote, view } = remoteFor(peerId);
@@ -269,6 +306,7 @@ function openSession(room: string) {
       if (result === 'frozen') {
         session?.sendFreeze({ by: peerId });
         addFreeze(peerId);
+        streakFreeze(peerId, ME); // [streaks] our spree and multi-freeze end
         hud.feed(`${nameOf(peerId)} froze you!`);
         hud.showFrozen(nameOf(peerId));
         sfx.frozen(); // [fx]
@@ -286,6 +324,7 @@ function openSession(room: string) {
     pickupSnapshot: () => ({ left: pickups.snapshot() }), // [pickups]
     onFreeze(peerId, event) {
       addFreeze(event.by);
+      streakFreeze(event.by === session?.selfId ? ME : event.by, peerId); // [streaks]
       const by = event.by === session?.selfId ? 'You' : nameOf(event.by);
       hud.feed(`${by} froze ${nameOf(peerId)}`);
       sfx.otherFrozen(remotes.get(peerId)?.remote.position); // [fx]
@@ -303,6 +342,8 @@ function leaveMatch() {
   for (let i = snowballs.active.length - 1; i >= 0; i--) if (!snowballs.active[i].mine) snowballs.active.splice(i, 1);
   scores.clear();
   scores.set('me', 0);
+  streaks.reset(); // [streaks]
+  splash.clear(); // [streaks]
   showScores();
   hud.setPlayerCount(1);
   // [pickups] a new match starts with every item on the map and only the Snowball in hand
@@ -336,7 +377,7 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 function currentListing(): Listing | null {
   if (!session) return null;
-  return { room: session.roomId, players: session.peerCount + 1, hostName: name, map: iglooYard.name, max: MAX_PLAYERS };
+  return { room: session.roomId, players: activePlayerCount(), hostName: name, map: iglooYard.name, max: MAX_PLAYERS };
 }
 
 /** Quick match: join the fullest open match; if none shows up within a few seconds, start one. */
@@ -450,6 +491,9 @@ if (import.meta.env.DEV) {
       combat,
       input,
       pickups, // [pickups]
+      streaks, // [streaks]
+      splash, // [streaks]
+      streakFreeze, // [streaks]
       get session() {
         return session;
       },

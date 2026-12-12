@@ -28,6 +28,7 @@ export function buildTrapper(s: Skin, look: TrapperLook): Built {
   const hair = mat(look.hair, { rough: 1, flat: true });
   const boots = mat(s.accent, { rough: 0.8 });
   const b = look.bulk;
+  const fur = s.fur ?? '#9a8670';
 
   for (const side of [-1, 1]) {
     const leg = limb(g, rig.legs, side, [side * 0.19, 0.78, 0]);
@@ -36,7 +37,7 @@ export function buildTrapper(s: Skin, look: TrapperLook): Built {
     // Arms in coat sleeves, fur cuffs, bare hands
     const arm = limb(g, rig.arms, side, [side * 0.5 * b, 1.48, 0.02]);
     part(arm, new THREE.CapsuleGeometry(0.15 * b, 0.52, 6, 12), coat, { pos: [side * 0.56 * b, 1.2, 0.02], rot: [0.1, 0, side * 0.2] });
-    part(arm, lumpy(0.15, 1, 0.3, 40 + side), mat(s.fur, { flat: true, rough: 1 }), {
+    part(arm, lumpy(0.15, 1, 0.3, 40 + side), mat(fur, { flat: true, rough: 1 }), {
       pos: [side * 0.63 * b, 0.87, 0.05],
       scale: [1.3, 0.75, 1.3],
     });
@@ -47,19 +48,19 @@ export function buildTrapper(s: Skin, look: TrapperLook): Built {
   // Long coat, flaring to the knees, shirt showing at the front
   part(g, new THREE.CylinderGeometry(0.42 * b, 0.62 * b, 1.15, 24), coat, { pos: [0, 1.02, 0] });
   part(g, new THREE.BoxGeometry(0.2, 0.7, 0.04), mat(s.belly), { pos: [0, 1.22, 0.46 * b + 0.01], rot: [-0.17, 0, 0] });
-  furRing(g, { y: 0.48, radius: 0.62 * b, count: 18, size: 0.12, color: s.fur, seed: 51, squash: 0.85 });
+  furRing(g, { y: 0.48, radius: 0.62 * b, count: 18, size: 0.12, color: fur, seed: 51, squash: 0.85 });
   for (const side of [-1, 1]) {
     for (let y = 0.6; y < 1.45; y += 0.14) {
       const r = (0.62 - ((y - 0.45) / 1.15) * 0.2) * b;
-      part(g, lumpy(0.085, 0, 0.35, y * 100 + side), mat(s.fur, { flat: true, rough: 1 }), {
+      part(g, lumpy(0.085, 0, 0.35, y * 100 + side), mat(fur, { flat: true, rough: 1 }), {
         pos: [side * 0.14, y, r * 0.96],
       });
     }
   }
 
   // The collar: two big layers of fur up to the jaw
-  furRing(g, { y: 1.64, radius: 0.36 * b, count: 16, size: 0.2, color: s.fur, seed: 52, squash: 0.85 });
-  furRing(g, { y: 1.5, radius: 0.5 * b, count: 18, size: 0.19, color: s.fur, seed: 53, squash: 0.85 });
+  furRing(g, { y: 1.64, radius: 0.36 * b, count: 16, size: 0.2, color: fur, seed: 52, squash: 0.85 });
+  furRing(g, { y: 1.5, radius: 0.5 * b, count: 18, size: 0.19, color: fur, seed: 53, squash: 0.85 });
 
   // Head
   part(g, new THREE.SphereGeometry(0.25, 24, 18), skin, { pos: [0, 1.86, 0.03], scale: [0.95, 1.06, 1] });
@@ -76,6 +77,11 @@ export function buildTrapper(s: Skin, look: TrapperLook): Built {
     head: { pos: [0, 2.12, 0.03], w: 0.56 },
     neck: { pos: [0, 1.4, 0.18], w: 0.8 * b },
     rig,
+    feet: { pos: [0.19, 0, 0.05], w: 0.28 },
+    torso: {
+      profile: [[0.86, 0.6 * b], [1.48, 0.5 * b]],
+      sleeve: { pos: [0.56 * b, 1.2, 0.02], rot: [0.1, 0, 0.2], r: 0.15 * b, len: 0.52 },
+    },
   };
 }
 

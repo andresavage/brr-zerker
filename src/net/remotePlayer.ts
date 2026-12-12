@@ -8,6 +8,12 @@ import type { PlayerState } from './protocol';
 const INTERPOLATION_DELAY_MS = 100;
 const MAX_EXTRAPOLATION_MS = 150;
 const BUFFER_SIZE = 32;
+/**
+ * A player we haven't heard from for this long is treated as gone: hidden, unhittable, left off the scoreboard.
+ * Covers crashed tabs and dropped Wi-Fi, which WebRTC can take a long time to report, and background tabs
+ * (which stop sending); they come back as soon as updates resume.
+ */
+export const STALE_MS = 5000;
 
 function lerpAngle(a: number, b: number, t: number) {
   const delta = MathUtils.euclideanModulo(b - a + Math.PI, Math.PI * 2) - Math.PI;
@@ -33,6 +39,7 @@ export class RemotePlayer {
   brrzerk = false;
 
   private readonly states: PlayerState[] = [];
+  private lastHeard = performance.now();
   /** Receiver clock minus sender clock, from the fastest packet seen. Maps our time onto the sender's timeline. */
   private clockOffset = Infinity;
 
@@ -45,10 +52,15 @@ export class RemotePlayer {
   }
 
   get visible() {
-    return this.states.length > 0;
+    return this.states.length > 0 && this.isActive(performance.now());
+  }
+
+  isActive(now: number) {
+    return now - this.lastHeard < STALE_MS;
   }
 
   receive(state: PlayerState, now: number) {
+    this.lastHeard = now;
     this.clockOffset = Math.min(this.clockOffset, now - state.time);
     const latest = this.states[this.states.length - 1];
     // The fast channel doesn't guarantee order; late updates are simply dropped
@@ -60,6 +72,11 @@ export class RemotePlayer {
   sample(now: number) {
     const states = this.states;
     if (!states.length) return;
+    if (!this.isActive(now)) {
+      // Park the collider out of the world so snowballs can't hit someone who's gone quiet
+      this.collider.setTranslation({ x: 0, y: -1000, z: 0 });
+      return;
+    }
     const t = now - this.clockOffset - INTERPOLATION_DELAY_MS;
     const last = states[states.length - 1];
 

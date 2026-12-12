@@ -1,7 +1,9 @@
-// Synthesized sound effects: oscillators, filtered noise and envelopes, so there are no audio files to load.
+// Synthesized sound effects: oscillators, filtered noise and envelopes, so there are no audio files to load
+// (except the announcer's short voice clips, preloaded once audio is unlocked).
 // Nothing plays until unlock() runs from a user gesture (Safari requires that), and every call is a quiet
 // no-op when Web Audio is missing, suspended or muted.
 
+import { ANNOUNCER_CLIPS, announcerClip, announcerClipUrl } from './announcer'; // [streaks]
 import {
   distanceGain,
   landingGain,
@@ -27,6 +29,11 @@ const MIN_GAIN = 0.02;
 const DEFAULT_VOLUME = 0.7;
 /** Hits closer together than this (s) count as a streak, and each one sounds a little higher. */
 const STREAK_WINDOW = 1.5;
+/** [streaks] Announcer clip level, and how far the other sounds duck while it talks. */
+const ANNOUNCER_GAIN = 0.9;
+const DUCK = 0.6;
+/** [streaks] Fade (s) when the announcer is cut off. */
+const ANNOUNCER_FADE = 0.06;
 
 type Ctx = AudioContext;
 
@@ -50,6 +57,8 @@ export class Sfx {
 
   private ctx: Ctx | null = null;
   private master: GainNode | null = null;
+  /** Every sound but the announcer goes through this, so the announcer can duck them. */
+  private bus: GainNode | null = null;
   private noise: AudioBuffer | null = null;
   private voices = 0;
   private _muted = readSetting(storage, MUTED_KEY) === '1';
@@ -58,6 +67,9 @@ export class Sfx {
   private lastPad = -Infinity;
   private lastHit = -Infinity;
   private streak = 0;
+  /** [streaks] The announcer's decoded clips, by name, and the one playing. */
+  private readonly clips = new Map<string, AudioBuffer>();
+  private speaking: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   constructor() {
     if (typeof document === 'undefined') return;
@@ -76,6 +88,7 @@ export class Sfx {
     this._muted = value;
     writeSetting(storage, MUTED_KEY, value ? '1' : '0');
     this.applyVolume();
+    if (value) this.cancelAnnounce(); // [streaks]
   }
 
   /** Master volume, 0..1. */
@@ -99,6 +112,8 @@ export class Sfx {
         this.ctx = ctx;
         this.master = ctx.createGain();
         this.master.connect(ctx.destination);
+        this.bus = ctx.createGain();
+        this.bus.connect(this.master);
         this.applyVolume();
         this.noise = makeNoise(ctx);
         // Contexts get suspended again (Safari after a tab switch or a call); any later gesture resumes them
@@ -109,6 +124,7 @@ export class Sfx {
         silence.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
         silence.connect(ctx.destination);
         silence.start();
+        this.loadClips(ctx); // [streaks]
       }
       this.resume();
     } catch {
@@ -287,6 +303,121 @@ export class Sfx {
     this.tone(v, 'sine', 1568, 1568, t + 0.1, 0.22, 0.6);
   }
 
+  // ---- [streaks] Freeze-streak splashes ----
+
+  /**
+   * Stinger for a streak splash: a whoosh into an ice crack, then a shimmering arpeggio. Level 0 (a plain
+   * freeze) is short and bright; each level up is higher, longer and more layered, up to 5 (Brr-zerk).
+   */
+  stinger(level: number) {
+    const L = Math.max(0, Math.min(5, Math.round(level)));
+    const v = this.voice(undefined, 0.42 + L * 0.03, true);
+    if (!v) return;
+    const t = this.now();
+    const hit = t + 0.09; // the crack lands with the splash's slam
+    // Whoosh rising into the impact
+    this.noiseBurst(v, 'bandpass', 500, 2600 + L * 700, 1.4, t, 0.1 + 0.02 * L, 0.35 + 0.05 * L, 0.06);
+    // Crack: a sharp bright snap over a low thump
+    this.noiseBurst(v, 'highpass', 3200, 1800, 0.9, hit, 0.07 + 0.01 * L, 0.9);
+    this.noiseBurst(v, 'bandpass', 5200, 2400, 3, hit + 0.012, 0.05, 0.5);
+    this.tone(v, 'sine', 170, 45, hit, 0.22 + 0.05 * L, 0.75);
+    // Shimmer: an icy arpeggio, two semitones higher per level, with more notes
+    const root = 1046.5 * Math.pow(2, (2 * L) / 12);
+    const steps = [0, 4, 7, 12, 16, 19, 24, 28];
+    const count = 3 + L;
+    for (let i = 0; i < count; i++) {
+      const f = root * Math.pow(2, steps[i % steps.length] / 12);
+      const at = hit + 0.03 + i * (0.05 - L * 0.004);
+      this.tone(v, 'triangle', f, f, at, 0.28 + 0.06 * L, 0.26);
+      this.tone(v, 'sine', f * 2.01, f * 2.01, at + 0.01, 0.2 + 0.05 * L, 0.08);
+    }
+    this.noiseBurst(v, 'highpass', 7000, 10000, 0.5, hit, 0.4 + 0.15 * L, 0.16 + 0.02 * L, 0.04);
+    if (L >= 2) {
+      // Frosty pad under it: detuned, filtered saws on root, fifth and octave
+      const pad = root / 4;
+      for (const [f, d] of [[pad, 1], [pad * 1.5, 1.004], [pad * 2, 0.996]] as const) {
+        this.tone(v, 'sawtooth', f * d, f * d, hit, 0.45 + 0.18 * L, 0.06 + 0.01 * L, 0.05, 1400 + 300 * L);
+      }
+    }
+    if (L >= 3) this.tone(v, 'sine', 90, 32, hit, 0.5 + 0.1 * L, 0.7); // boom
+    if (L >= 4) {
+      // The ice fractures again
+      this.noiseBurst(v, 'highpass', 2600, 1500, 0.9, hit + 0.22, 0.08, 0.7);
+      this.tone(v, 'triangle', root * 2, root * 2.5, hit + 0.24, 0.5, 0.12);
+    }
+    if (L >= 5) this.tone(v, 'square', 220, 110, hit + 0.05, 0.9, 0.08, 0.02, 900); // the "zerk" growl
+  }
+
+  /** The announcer says a phrase, replacing whatever it was saying. Silent when muted, locked or the clip is missing. */
+  announce(phrase: string, delaySeconds = 0.12) {
+    this.cancelAnnounce();
+    const ctx = this.ctx;
+    const name = announcerClip(phrase);
+    const buffer = name ? this.clips.get(name) : undefined;
+    if (!ctx || !this.master || !buffer || this._muted || this._volume <= 0 || ctx.state !== 'running') return;
+    try {
+      const start = ctx.currentTime + delaySeconds;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.value = ANNOUNCER_GAIN;
+      source.connect(gain).connect(this.master);
+      const speaking = { source, gain };
+      source.onended = () => {
+        source.disconnect();
+        gain.disconnect();
+        if (this.speaking !== speaking) return;
+        this.speaking = null;
+        this.duck(false);
+      };
+      source.start(start);
+      this.speaking = speaking;
+      this.duck(true, start);
+    } catch {
+      // The stinger still played
+    }
+  }
+
+  /** Stop the announcer with a quick fade (a newer splash took over, or mute). */
+  cancelAnnounce() {
+    const ctx = this.ctx;
+    const speaking = this.speaking;
+    if (!ctx || !speaking) return;
+    this.speaking = null;
+    try {
+      const t = ctx.currentTime;
+      speaking.gain.gain.cancelScheduledValues(t);
+      speaking.gain.gain.setTargetAtTime(0, t, ANNOUNCER_FADE / 3);
+      speaking.source.stop(t + ANNOUNCER_FADE * 2);
+    } catch {
+      // Already stopped
+    }
+    this.duck(false);
+  }
+
+  /** Lower the other sounds while the announcer talks, and bring them back after. */
+  private duck(on: boolean, at = this.now()) {
+    const gain = this.bus?.gain;
+    if (!gain) return;
+    gain.cancelScheduledValues(at);
+    gain.setTargetAtTime(on ? DUCK : 1, at, on ? 0.04 : 0.15);
+  }
+
+  /** Fetch and decode every announcer clip, once. Missing or undecodable clips are skipped quietly. */
+  private loadClips(ctx: Ctx) {
+    if (typeof document === 'undefined' || typeof fetch !== 'function') return;
+    for (const name of ANNOUNCER_CLIPS) {
+      Promise.resolve()
+        .then(() => fetch(announcerClipUrl(name, document.baseURI)))
+        .then((response) => (response.ok ? response.arrayBuffer() : null))
+        .then((data) => (data ? decode(ctx, data) : null))
+        .then((buffer) => {
+          if (buffer) this.clips.set(name, buffer);
+        })
+        .catch(() => {});
+    }
+  }
+
   // ---- Plumbing ----
 
   private now() {
@@ -310,7 +441,7 @@ export class Sfx {
    */
   private voice(at: Point | undefined, gain: number, priority = false): Voice | null {
     const ctx = this.ctx;
-    const master = this.master;
+    const master = this.bus;
     if (!ctx || !master || !this.noise || this._muted || ctx.state !== 'running') return null;
     if (this.voices >= MAX_VOICES + (priority ? PRIORITY_HEADROOM : 0)) return null;
     let pan = 0;
@@ -425,6 +556,14 @@ function makeNoise(ctx: Ctx): AudioBuffer {
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   return buffer;
+}
+
+/** decodeAudioData that works with both the callback-only (older Safari) and promise forms. */
+function decode(ctx: Ctx, data: ArrayBuffer): Promise<AudioBuffer> {
+  return new Promise((resolve, reject) => {
+    const result = ctx.decodeAudioData(data, resolve, reject) as Promise<AudioBuffer> | undefined;
+    result?.catch?.(() => {}); // the callback already rejected; don't leave an unhandled rejection
+  });
 }
 
 function clampVolume(value: number) {
