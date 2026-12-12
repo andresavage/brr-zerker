@@ -43,6 +43,9 @@ import { SplatView } from './render/splatView'; // [fx]
 import { PickupView } from './render/pickupView'; // [pickupfx]
 import { ME, Streaks } from './sim/streaks'; // [streaks]
 import { SplashView } from './ui/splash'; // [streaks]
+import { matchSettings, spreadSpawn, standings, clockMs, type MatchState } from './sim/match'; // [match]
+import { MatchSync } from './net/matchSync'; // [match]
+import { MatchHud } from './ui/matchHud'; // [match]
 
 
 const HORIZONTAL_FOV = 100;
@@ -123,11 +126,85 @@ const colliderOwners = new Map<number, string>();
 /** Freezes per player, counted by every client from freeze events. The local player is keyed 'me'. */
 const scores = new Map<string, number>([['me', 0]]);
 
-function addFreeze(byPeerId: string) {
-  const key = byPeerId === session?.selfId ? 'me' : byPeerId;
-  scores.set(key, (scores.get(key) ?? 0) + 1);
+function addFreeze(byPeerId: string, victimId = '') {
+  matchSync.freeze(byPeerId, victimId); // [match] the match counts freezes (and times frozen) by peer id; see syncScores
+}
+
+// [match] Rounds: warmup, a timed round to the target freezes, the winner screen. The match host runs it (net/matchSync.ts)
+const matchHud = new MatchHud(document.querySelector<HTMLElement>('#hud')!);
+/** [match] Players around right now, us first. */
+function matchPlayers() {
+  const now = performance.now();
+  const selfId = session?.selfId ?? '';
+  const players = selfId ? [{ id: selfId, name }] : [];
+  for (const [id, { remote }] of remotes) if (remote.isActive(now)) players.push({ id, name: remote.name });
+  return players;
+}
+const matchSync = new MatchSync(
+  matchSettings(location.search, import.meta.env.DEV),
+  (state, target) => session?.sendMatch(state, target),
+  () => ({ selfId: session?.selfId ?? '', players: matchPlayers() }),
+);
+/** [match] The scoreboard shows the match's scores. */
+function syncScores() {
+  const selfId = session?.selfId ?? '';
+  for (const key of scores.keys()) scores.set(key, matchSync.state.scores[key === 'me' ? selfId : key] ?? 0);
   showScores();
 }
+matchSync.onScores = syncScores;
+matchSync.onChange = (previous: MatchState, next: MatchState) => {
+  const selfId = session?.selfId ?? '';
+  if (next.phase === 'live' && next.round !== previous.round) {
+    startRound();
+    if (clockMs(next) < next.lengthMs) matchHud.showRound(next); // joined mid-round: no countdown, just the banner
+  }
+  if (next.phase === 'ended') {
+    matchHud.showEnd(next, standings(next, matchPlayers()), selfId);
+    sfx.fanfare();
+    sfx.announce(next.winner === selfId ? 'Winner!' : 'Match over!');
+    hud.feed(next.endsBy === 'time' ? "Time's up!" : 'Match over!');
+  } else {
+    matchHud.hideEnd();
+  }
+  if (next.phase === 'warmup' && previous.phase !== 'warmup') hud.feed('Warmup: waiting for players');
+  syncScores();
+};
+matchHud.onBeep = (n) => {
+  sfx.matchBeep(n === 0);
+  if (n === 0) sfx.announce('Fight!');
+};
+/** [match] A new round for everyone: scores, streaks, pickups, weapons and buffs reset; respawn away from others. */
+function startRound() {
+  streaks.reset();
+  splash.clear();
+  pickups.reset();
+  arsenal.reset();
+  buffs.clear();
+  combat.reset();
+  hud.hideFrozen();
+  hud.setHealth(combat.health, combat.maxHealth);
+  player.respawn(spawnAway());
+  input.yaw = player.yaw;
+  input.pitch = 0;
+  player.eye(eye);
+  previousEye.copy(eye);
+}
+/** [match] A spawn point away from the other players. */
+function spawnAway() {
+  const now = performance.now();
+  const others = [...remotes.values()].filter((e) => e.remote.isActive(now)).map((e) => e.remote.position);
+  return spreadSpawn(iglooYard.spawns, others);
+}
+let lastClockMs = 0;
+setInterval(() => {
+  matchSync.update();
+  const state = matchSync.state;
+  matchHud.update(state, matchPlayers().length);
+  // [match] "One minute remaining!"
+  const clock = clockMs(state);
+  if (state.phase === 'live' && state.lengthMs > 60_000 && lastClockMs > 60_000 && clock <= 60_000) sfx.announce('One minute remaining!');
+  lastClockMs = clock;
+}, 100);
 
 /** Players we've heard from recently, plus us. Silent ones (crashed, dropped, backgrounded) don't count. */
 function activePlayerCount(now = performance.now()) {
@@ -274,8 +351,11 @@ function openSession(room: string) {
     onPeerJoin(peerId) {
       remoteFor(peerId);
       hud.setPlayerCount(activePlayerCount());
+      matchSync.peerJoined(peerId); // [match] late joiners get the round, clock and scores now
     },
+    onMatch: (peerId, data) => matchSync.receive(peerId, data), // [match]
     onPeerLeave(peerId) {
+      matchSync.peerLeft(peerId); // [match]
       const entry = removeRemote(peerId);
       if (!entry) return;
       hud.feed(`${entry.remote.name} left`);
@@ -292,7 +372,7 @@ function openSession(room: string) {
       if (!greeted.has(peerId)) sfx.joined(); // [fx]
       greeted.add(peerId);
       if (!scores.has(peerId)) scores.set(peerId, 0);
-      showScores();
+      syncScores(); // [match]
     },
     onState(peerId, data) {
       const state = decodeState(data);
@@ -317,7 +397,7 @@ function openSession(room: string) {
       hud.setHealth(combat.health);
       if (result === 'frozen') {
         session?.sendFreeze({ by: peerId });
-        addFreeze(peerId);
+        addFreeze(peerId, session?.selfId); // [match] victim
         streakFreeze(peerId, ME); // [streaks] our spree and multi-freeze end
         hud.feed(`${nameOf(peerId)} froze you!`);
         hud.showFrozen(nameOf(peerId));
@@ -335,7 +415,7 @@ function openSession(room: string) {
     },
     pickupSnapshot: () => ({ left: pickups.snapshot() }), // [pickups]
     onFreeze(peerId, event) {
-      addFreeze(event.by);
+      addFreeze(event.by, peerId); // [match] victim
       streakFreeze(event.by === session?.selfId ? ME : event.by, peerId); // [streaks]
       const by = event.by === session?.selfId ? 'You' : nameOf(event.by);
       hud.feed(`${by} froze ${nameOf(peerId)}`);
@@ -354,6 +434,7 @@ function leaveMatch() {
   for (let i = snowballs.active.length - 1; i >= 0; i--) if (!snowballs.active[i].mine) snowballs.active.splice(i, 1);
   scores.clear();
   scores.set('me', 0);
+  matchSync.reset(); // [match]
   streaks.reset(); // [streaks]
   splash.clear(); // [streaks]
   showScores();
@@ -506,6 +587,8 @@ if (import.meta.env.DEV) {
       streaks, // [streaks]
       splash, // [streaks]
       streakFreeze, // [streaks]
+      matchSync, // [match]
+      matchHud, // [match]
       get session() {
         return session;
       },
@@ -561,11 +644,11 @@ renderer.setAnimationLoop((time) => {
 
     // Frozen players can still look around, but can't move or throw
     const sampled = input.sample();
-    const frame = combat.frozen
+    const frame = combat.frozen || matchSync.holdsInput // [match] the countdown and winner screen hold you in place
       ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false, ability: false, fireHeld: false, weapon: undefined } // [abilities] ability, [weapons] fireHeld/weapon
       : sampled;
     if (combat.tick(TICK)) {
-      player.respawn(randomSpawn());
+      player.respawn(spawnAway()); // [match] away from the others
       input.yaw = player.yaw;
       input.pitch = 0;
       player.eye(eye);
