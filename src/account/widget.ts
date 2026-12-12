@@ -20,6 +20,7 @@ export class AccountWidget {
   private readonly counter = document.createElement('div');
 
   constructor() {
+    this.panel.id = 'account-panel';
     this.panel.className = 'account-panel';
     this.panel.hidden = true;
     const overlay = document.querySelector('#overlay');

@@ -2,6 +2,11 @@
 
 A browser snowball-fighting game built with [Three.js](https://threejs.org/).
 
+**Play:** https://lmartins18.github.io/brr-zerker/ (share the URL, including the `#room`, to play together) ·
+**Slides:** https://lmartins18.github.io/brr-zerker/presentation/
+
+Contributions welcome: fork the repo and open a pull request against `main`.
+
 ## Getting started
 
 ```bash
@@ -34,7 +39,7 @@ src/sim/                 Gameplay simulation (no rendering, no DOM)
 src/content/maps/        Map data (Igloo Yard greybox)
 src/render/              Three.js views: arena, sky + snowfall, snowballs
 src/net/                 Peer-to-peer session, wire protocol, smoothed remote players
-src/input/               Keyboard + pointer-locked mouse -> input frames
+src/input/               Keyboard + pointer-locked mouse, or on-screen touch controls -> input frames
 src/ui/                  HTML HUD, player name/room/color
 src/account/             Optional login (Auth0) + coins: overlay panel, HUD counter, API client
 server/                  Accounts + coins API (Node, Hono, node:sqlite); own package.json and Dockerfile
@@ -65,6 +70,10 @@ deploy, is in [docs/AUTH.md](docs/AUTH.md).
 
 WASD move · Space jump (hold to bunny hop) · double-tap a direction or Shift to dodge (also off walls) ·
 C crouch / slide · click to throw · Esc releases the mouse
+
+Touch (phones and tablets, landscape): left thumb moves (floating stick) · drag on the right half to look ·
+Fire (hold to keep throwing, drag to aim) · Jump (hold to bunny hop) · Dodge (the way you move) ·
+Crouch (tap to toggle, hold to slide) · ❚❚ pauses
 
 ## Stack
 

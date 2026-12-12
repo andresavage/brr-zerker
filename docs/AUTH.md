@@ -48,13 +48,14 @@ You need a free Auth0 account and tenant (<https://manage.auth0.com>). Pick the 
 
      | Field | Value |
      | --- | --- |
-     | Allowed Callback URLs | `http://localhost:5173, http://localhost:5173/, https://<game-host>/` |
-     | Allowed Logout URLs | `http://localhost:5173, http://localhost:5173/, https://<game-host>/` |
-     | Allowed Web Origins | `http://localhost:5173, https://<game-host>` |
-     | Allowed Origins (CORS) | `http://localhost:5173, https://<game-host>` |
+     | Allowed Callback URLs | `http://localhost:5173, http://localhost:5173/, https://lmartins18.github.io/brr-zerker/` |
+     | Allowed Logout URLs | `http://localhost:5173, http://localhost:5173/, https://lmartins18.github.io/brr-zerker/` |
+     | Allowed Web Origins | `http://localhost:5173, https://lmartins18.github.io` |
+     | Allowed Origins (CORS) | `http://localhost:5173, https://lmartins18.github.io` |
 
      The game sends `redirect_uri` = page origin + path, e.g. `http://localhost:5173/` (with the slash). Listing
-     both spellings avoids a "Callback URL mismatch".
+     both spellings avoids a "Callback URL mismatch". The deployed game is the GitHub Pages site
+     (`https://lmartins18.github.io/brr-zerker/`); its origin is just `https://lmartins18.github.io`.
    - **Refresh Token Rotation:** turn **Rotation** on. The defaults for reuse interval and expiration are fine.
    - **Save Changes**.
 3. **Settings → Advanced Settings → Grant Types:** check that **Authorization Code** and **Refresh Token** are
@@ -150,7 +151,7 @@ certificate unless you pay for Advanced Certificate Manager.
      ```
      AUTH0_DOMAIN=brr-zerker.us.auth0.com
      AUTH0_AUDIENCE=https://brr-zerker-api.lmartins18.com
-     ALLOWED_ORIGINS=https://<game-host>,http://localhost:5173
+     ALLOWED_ORIGINS=https://lmartins18.github.io,http://localhost:5173
      TUNNEL_NETWORK=<network from step 1>
      ```
    - **Deploy.** Komodo runs `docker compose up -d --build`. The logs should show
@@ -160,8 +161,20 @@ certificate unless you pay for Advanced Certificate Manager.
    For a locally managed tunnel (`config.yml`), add the same as an ingress rule:
    `- hostname: brr-zerker-api.lmartins18.com` / `service: http://brr-zerker-api:8787`.
 4. **Verify:** `curl https://brr-zerker-api.lmartins18.com/health` → `{"ok":true}`.
-5. **Point the game at it:** build the game with `VITE_API_URL=https://brr-zerker-api.lmartins18.com`. Add the game's
-   URL to the Auth0 application URIs (1b) and to `ALLOWED_ORIGINS`.
+5. **Turn login on for the deployed game** (GitHub Pages, <https://lmartins18.github.io/brr-zerker/>). The Pages
+   workflow (`.github/workflows/deploy.yml`) passes four **repository variables** to the build. They are variables,
+   not secrets, because the values end up in the public JS anyway. In GitHub → repo **Settings → Secrets and
+   variables → Actions → Variables**, add:
+
+   | Variable | Value |
+   | --- | --- |
+   | `VITE_AUTH0_DOMAIN` | your tenant domain |
+   | `VITE_AUTH0_CLIENT_ID` | the SPA's Client ID |
+   | `VITE_AUTH0_AUDIENCE` | `https://brr-zerker-api.lmartins18.com` |
+   | `VITE_API_URL` | `https://brr-zerker-api.lmartins18.com` |
+
+   Then re-run the "Deploy to GitHub Pages" workflow (or push to `main`). Set these only once the API answers on its
+   public URL. Until then, leave them unset and the deployed game stays guest-only.
 
 Notes:
 - If Cloudflare Access protects `*.lmartins18.com`, add a **Bypass** policy for this hostname, because the API
