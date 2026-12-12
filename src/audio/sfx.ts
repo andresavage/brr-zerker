@@ -163,6 +163,16 @@ export class Sfx {
     this.tone(v, 'sine', 170 * pitch, 55, t, 0.13, 0.55);
   }
 
+  /** Launcher or bomb blast: a deep boom under a snowy crack. */
+  explosion(at?: Point) {
+    const v = this.voice(at, 1, true);
+    if (!v) return;
+    const t = this.now();
+    this.noiseBurst(v, 'lowpass', 2200, 110, 0.7, t, 0.7, 1, 0.004);
+    this.tone(v, 'sine', 130, 32, t, 0.75, 1, 0.004);
+    this.noiseBurst(v, 'highpass', 3000, 1200, 0.8, t, 0.12, 0.45);
+  }
+
   /** Our snowball hit someone: the most important feedback, so it's bright, short and never dropped. */
   hitConfirm() {
     const v = this.voice(undefined, 0.5, true);

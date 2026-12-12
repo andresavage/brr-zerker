@@ -72,6 +72,17 @@ describe('Session hello', () => {
   });
 });
 
+describe('Session pickups', () => {
+  beforeEach(() => fake.actions.clear());
+
+  it('sends a joining peer the real pickup snapshot (never undefined)', () => {
+    const handlers = { ...events(), pickupSnapshot: () => ({ left: [0, 12.5, 0] }) };
+    new Session('room', { name: 'Ana', look: PENGUIN }, handlers);
+    fake.peerJoin!({ peerId: 'p1' });
+    expect(fake.actions.get('pickupSync')!.send).toHaveBeenLastCalledWith({ left: [0, 12.5, 0] }, { target: 'p1' });
+  });
+});
+
 describe('Session lifecycle', () => {
   it('drops late messages from a peer that left, and everything after leave()', () => {
     const handlers = events();

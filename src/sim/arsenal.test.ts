@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { hitKnockback, parseWeapon, splashFalloff, WEAPONS } from '../content/weapons';
+import { hitKnockback, MAX_KNOCKBACK, parseWeapon, splashFalloff, splashPush, WEAPONS } from '../content/weapons';
 import { Arsenal } from './arsenal';
 import { pelletDirections } from './snowballs';
 
@@ -114,7 +114,7 @@ describe('weapon data', () => {
     expect(parseWeapon('railgun')).toBe('snowball');
     expect(parseWeapon(undefined)).toBe('snowball');
     expect(hitKnockback(undefined)).toBe(WEAPONS.snowball.knockback);
-    expect(hitKnockback(1e9)).toBe(20);
+    expect(hitKnockback(1e9)).toBe(MAX_KNOCKBACK);
     expect(hitKnockback(Number.NaN)).toBe(WEAPONS.snowball.knockback);
   });
 
@@ -134,5 +134,19 @@ describe('weapon data', () => {
     const forward = aim.clone().normalize();
     for (const dir of a) expect(dir.angleTo(forward)).toBeLessThanOrEqual(WEAPONS.slushgun.spread + 1e-6);
     expect(pelletDirections('icicle', aim, 1)[0].distanceTo(forward)).toBeLessThan(1e-9);
+  });
+});
+
+describe('splashPush', () => {
+  const splash = WEAPONS.avalanche.splash!;
+
+  it('pushes hardest at the center and still clearly at the edge of the blast', () => {
+    expect(splashPush(splash, 1)).toBeCloseTo(splash.knockback);
+    expect(splashPush(splash, 0.01)).toBeGreaterThan(splash.knockback * 0.3);
+    expect(splashPush(splash, 0)).toBe(0);
+  });
+
+  it('stays within the per-hit cap', () => {
+    expect(splashPush(splash, 1)).toBeLessThanOrEqual(MAX_KNOCKBACK);
   });
 });
