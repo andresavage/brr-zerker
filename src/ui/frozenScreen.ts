@@ -42,13 +42,15 @@ const SANTA_SVG = `
   <ellipse cx="132" cy="118" rx="13" ry="9" fill="#ff7d8a" opacity="0.55"/>
 
   <!-- Worried brows: inner ends up, outer ends drooping -->
-  <g class="santa-brows" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round">
-    <path d="M60 88 Q72 76 88 74"/>
-    <path d="M140 88 Q128 76 112 74"/>
+  <g class="santa-brows">
+  <g fill="none" stroke="#b9cddd" stroke-width="12" stroke-linecap="round">
+    <path d="M61 92 Q72 81 88 78"/>
+    <path d="M139 92 Q128 81 112 78"/>
   </g>
-  <g fill="none" stroke="#d8e6f0" stroke-width="2" stroke-linecap="round">
-    <path d="M62 91 Q73 81 87 79"/>
-    <path d="M138 91 Q127 81 113 79"/>
+  <g fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round">
+    <path d="M61 92 Q72 81 88 78"/>
+    <path d="M139 92 Q128 81 112 78"/>
+  </g>
   </g>
 
   <!-- Watery eyes looking down, with a pool of tears on the lower lids -->
@@ -81,7 +83,7 @@ const SANTA_SVG = `
   <ellipse cx="96" cy="115" rx="4" ry="2.6" fill="#ffffff" opacity="0.6"/>
 
   <!-- Droopy hat flopping to one side, with its fur band and pom-pom -->
-  <g class="santa-hat">
+  <g class="santa-hat" transform="translate(0 -10)">
     <path d="M52 70 C54 34 84 14 118 18 C146 22 166 44 174 70 C178 82 182 96 176 108 L160 100 C160 86 154 74 148 70 Z"
       fill="url(#santa-hat)"/>
     <path d="M60 46 C80 28 120 22 146 40" fill="none" stroke="#ff6b74" stroke-width="4" stroke-linecap="round" opacity="0.6"/>

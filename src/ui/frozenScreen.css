@@ -80,7 +80,7 @@
 
 .fz-santa {
   position: relative;
-  height: min(42vh, 270px);
+  height: min(42vh, 330px);
   aspect-ratio: 200 / 220;
   animation: fz-sniffle 1.6s ease-in-out 0.4s infinite;
 }
@@ -215,12 +215,12 @@
 /* ---- Phones: a little smaller so the touch controls stay clear ---- */
 
 .brr-touch .fz-santa {
-  height: min(40vh, 200px);
+  height: min(36vh, 200px);
 }
 
 .brr-touch .fz-card {
-  top: 47%;
-  gap: 4px;
+  top: 50%;
+  gap: 3px;
 }
 
 .brr-touch .fz-crystal {
