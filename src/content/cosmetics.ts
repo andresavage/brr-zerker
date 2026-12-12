@@ -30,6 +30,8 @@ export const COSMETICS: Record<Slot, CosmeticItem[]> = {
     { id: 'bubble', name: 'Bubble' },
     { id: 'bubble-red', name: 'Red' },
     { id: 'bubble-gold', name: 'Gold' },
+    { id: 'knit', name: 'Loud knit' },
+    { id: 'furcoat', name: 'Fur coat' },
   ],
   boots: [
     NONE,

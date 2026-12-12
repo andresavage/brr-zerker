@@ -9,7 +9,6 @@ export interface Skin {
   body: string; // main colour: feathers, fur, snow or coat
   belly: string; // secondary: belly, snout, coal, shirt
   accent: string; // details: beak, straps, carrot, boots
-  fur?: string; // fur coats, collars and cuffs (trappers only)
 }
 
 export interface Character {
@@ -76,9 +75,9 @@ export const CHARACTERS: Character[] = [
     size: 2,
     ability: { name: 'Iron Arm', kind: 'Active', text: 'Wind up a crushing throw that knocks foes back.' },
     skins: [
-      { id: 'timber', name: 'Timber', body: '#5e4030', belly: '#d8c9b0', accent: '#3a2a1e', fur: '#9a8670' },
-      { id: 'blackbear', name: 'Black bear', body: '#26211e', belly: '#7a2626', accent: '#1a1512', fur: '#1c1917' },
-      { id: 'snowfox', name: 'Snow fox', body: '#e6e1d8', belly: '#2e2b28', accent: '#4a3a2c', fur: '#fbfaf6' },
+      { id: 'timber', name: 'Timber', body: '#5e4030', belly: '#d8c9b0', accent: '#3a2a1e' },
+      { id: 'blackbear', name: 'Black bear', body: '#26211e', belly: '#7a2626', accent: '#1a1512' },
+      { id: 'snowfox', name: 'Snow fox', body: '#e6e1d8', belly: '#2e2b28', accent: '#4a3a2c' },
     ],
   },
   {
@@ -90,9 +89,9 @@ export const CHARACTERS: Character[] = [
     size: 2,
     ability: { name: 'Snare', kind: 'Active', text: 'Drop a hidden snow trap that slows the first foe in.' },
     skins: [
-      { id: 'redfox', name: 'Red fox', body: '#7e3620', belly: '#e3d3bb', accent: '#2f2219', fur: '#c27a40' },
-      { id: 'greywolf', name: 'Grey wolf', body: '#474e56', belly: '#cfd3d6', accent: '#23272b', fur: '#a9adb1' },
-      { id: 'sable', name: 'Sable', body: '#3a281c', belly: '#c8b089', accent: '#1d140e', fur: '#6e4c30' },
+      { id: 'redfox', name: 'Red fox', body: '#7e3620', belly: '#e3d3bb', accent: '#2f2219' },
+      { id: 'greywolf', name: 'Grey wolf', body: '#474e56', belly: '#cfd3d6', accent: '#23272b' },
+      { id: 'sable', name: 'Sable', body: '#3a281c', belly: '#c8b089', accent: '#1d140e' },
     ],
   },
   {
@@ -104,9 +103,9 @@ export const CHARACTERS: Character[] = [
     size: 2,
     ability: { name: 'Whiteout', kind: 'Active', text: 'Throw a powder bomb that blinds nearby foes.' },
     skins: [
-      { id: 'coyote', name: 'Coyote', body: '#94704c', belly: '#efe6d6', accent: '#3b2b1f', fur: '#d4c0a0' },
-      { id: 'midnight', name: 'Midnight', body: '#1e2330', belly: '#a33b2e', accent: '#14171f', fur: '#5b606c' },
-      { id: 'lynx', name: 'Lynx', body: '#75644f', belly: '#e0d6c4', accent: '#2c241b', fur: '#cdbda4' },
+      { id: 'coyote', name: 'Coyote', body: '#94704c', belly: '#efe6d6', accent: '#3b2b1f' },
+      { id: 'midnight', name: 'Midnight', body: '#1e2330', belly: '#a33b2e', accent: '#14171f' },
+      { id: 'lynx', name: 'Lynx', body: '#75644f', belly: '#e0d6c4', accent: '#2c241b' },
     ],
   },
 ];
