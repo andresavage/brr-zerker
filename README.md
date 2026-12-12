@@ -33,7 +33,7 @@ src/sim/                 Gameplay simulation (no rendering, no DOM)
 src/content/maps/        Map data (Igloo Yard greybox)
 src/render/              Three.js views: arena, sky + snowfall, snowballs
 src/net/                 Peer-to-peer session, wire protocol, smoothed remote players
-src/input/               Keyboard + pointer-locked mouse -> input frames
+src/input/               Keyboard + pointer-locked mouse, or on-screen touch controls -> input frames
 src/ui/                  HTML HUD, player name/room/color
 docs/SPEC.md             Game spec
 ```
@@ -51,6 +51,10 @@ everyone who opens it joins the same match (use **Copy invite link** on the star
 
 WASD move · Space jump (hold to bunny hop) · double-tap a direction or Shift to dodge (also off walls) ·
 C crouch / slide · click to throw · Esc releases the mouse
+
+Touch (phones and tablets, landscape): left thumb moves (floating stick) · drag on the right half to look ·
+Fire (hold to keep throwing, drag to aim) · Jump (hold to bunny hop) · Dodge (the way you move) ·
+Crouch (tap to toggle, hold to slide) · ❚❚ pauses
 
 ## Stack
 
