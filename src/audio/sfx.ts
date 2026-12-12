@@ -385,9 +385,10 @@ export class Sfx {
 
   /** Fetch and decode every announcer clip, once. Missing or undecodable clips are skipped quietly. */
   private loadClips(ctx: Ctx) {
-    const base = typeof document !== 'undefined' ? document.baseURI : '';
+    if (typeof document === 'undefined' || typeof fetch !== 'function') return;
     for (const name of ANNOUNCER_CLIPS) {
-      fetch(announcerClipUrl(name, base))
+      Promise.resolve()
+        .then(() => fetch(announcerClipUrl(name, document.baseURI)))
         .then((response) => (response.ok ? response.arrayBuffer() : null))
         .then((data) => (data ? decode(ctx, data) : null))
         .then((buffer) => {
