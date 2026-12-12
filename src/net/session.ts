@@ -60,15 +60,18 @@ export class Session {
   private readonly freeze;
   private profile: Hello;
   private closed = false;
+  /** Peers that left; a movement packet still in flight from them must not bring them back as a ghost. */
+  private readonly departed = new Set<string>();
 
   constructor(roomId: string, hello: Hello, handlers: SessionEvents) {
     this.roomId = roomId;
     this.profile = hello;
-    // After leave(), late messages from the old room are dropped instead of reaching the game
+    // After leave(), late messages from the old room (or from a peer that already left) are dropped
     const events = new Proxy(handlers, {
       get: (target, key: keyof SessionEvents) =>
-        (...args: unknown[]) => {
-          if (!this.closed) (target[key] as (...a: unknown[]) => void)(...args);
+        (peerId: string, ...args: unknown[]) => {
+          if (this.closed || this.departed.has(peerId)) return;
+          (target[key] as (...a: unknown[]) => void)(peerId, ...args);
         },
     });
     // Trystero needs WebCrypto, which browsers only expose on https (or localhost); stay solo otherwise
@@ -86,6 +89,7 @@ export class Session {
     this.freeze.onMessage((data, { peerId }) => events.onFreeze(peerId, data));
 
     this.room.onPeerJoin(({ peerId }) => {
+      this.departed.delete(peerId);
       this.openFastChannel(peerId, events);
       events.onPeerJoin(peerId);
       void this.hello.send(this.profile, { target: peerId });
@@ -94,6 +98,7 @@ export class Session {
       this.fast.get(peerId)?.close();
       this.fast.delete(peerId);
       events.onPeerLeave(peerId);
+      this.departed.add(peerId);
     });
     this.room.onError((error) => console.warn(`[net] ${error.code}: ${error.message}`));
     void this.room.getSelf().then((self) => (this.selfId = self.peerId));

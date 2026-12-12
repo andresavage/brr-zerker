@@ -36,6 +36,8 @@ const QUICK_MATCH_WAIT_MS = 4000;
 const JOINED_ALONE_GRACE_MS = 10000;
 /** Leave the lobby once it has not been needed for this long (avoids churn when pausing briefly). */
 const LOBBY_LINGER_MS = 5000;
+/** The standby host starts advertising once the host has missed this long, before WebRTC notices it left. */
+const STANDBY_TAKEOVER_MS = 3500;
 
 await RAPIER.init();
 
@@ -214,7 +216,7 @@ function joinMatch(room: string, how: { quick?: boolean; created?: boolean } = {
   matchInfo = { quick: !!how.quick, created: !!how.created, joinedAt: performance.now() };
   setRoomInUrl(room);
   hud.showRoom(room, location.href);
-  hud.feed(how.created ? 'No open matches yet: started a new one' : `Joined match ${room}`);
+  hud.feed(!how.created ? `Joined match ${room}` : how.quick ? 'No open matches yet: started a new one' : 'Started a new match');
 }
 
 // Lobby: lists live matches. Joined while in the menus or searching; in a match only the host (who advertises it)
@@ -256,7 +258,16 @@ function tickLobby() {
       lobby = null;
     }
   }
-  lobby?.advertise(role === 'host' ? currentListing : null);
+  // Someone who just joined a listed match sees nobody for a moment and would wrongly advertise it as 1 player.
+  // The standby also covers for a host that vanished without saying goodbye, so the listing never lapses
+  const settled = matchInfo.created || (session?.peerCount ?? 0) > 0 || now - matchInfo.joinedAt > JOINED_ALONE_GRACE_MS;
+  const covering =
+    role === 'standby' &&
+    !!session &&
+    !!lobby &&
+    now - lobby.startedAt > STANDBY_TAKEOVER_MS * 2 && // give a fresh lobby connection time to hear the host
+    lobby.silentFor(session.roomId) > STANDBY_TAKEOVER_MS;
+  lobby?.advertise((role === 'host' && settled) || covering ? currentListing : null);
 
   // Alone in a Quick match match while a busier one exists (e.g. two players searched at the same moment): move
   const mine = currentListing();
@@ -270,6 +281,11 @@ function tickLobby() {
   }
 }
 setInterval(tickLobby, 1000);
+// Say goodbye when the tab closes, so the others (and the lobby) hear it now instead of after a WebRTC timeout
+window.addEventListener('pagehide', () => {
+  session?.leave();
+  lobby?.leave();
+});
 
 hud.setHealth(combat.health);
 showScores();
@@ -278,7 +294,7 @@ const menus = createMenus({
     name = chosenName;
     look = lookFromLoadout(loadout);
     if (choice.kind === 'join') joinMatch(choice.room);
-    else if (choice.kind === 'create') joinMatch(newRoomId());
+    else if (choice.kind === 'create') joinMatch(newRoomId(), { created: true });
     else if (session) session.sendHello({ name, look });
     else if (pendingRoom) joinMatch(pendingRoom);
     else quickMatch();

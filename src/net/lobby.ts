@@ -96,6 +96,8 @@ export class Lobby {
   readonly startedAt = performance.now();
   private readonly room: Room | null;
   private readonly listings = new Listings();
+  /** When another player last advertised each room (our own adverts don't count). */
+  private readonly heard = new Map<string, number>();
   private readonly send: ((listing: Listing, options?: { target: string }) => Promise<unknown>) | null = null;
   private advert: (() => Listing | null) | null = null;
   private readonly timer: ReturnType<typeof setInterval>;
@@ -109,7 +111,9 @@ export class Lobby {
       this.send = (listing, options) => action.send(listing, options);
       action.onMessage((data) => {
         const listing = parseListing(data);
-        if (listing && !this.closed) this.listings.upsert(listing, performance.now());
+        if (!listing || this.closed) return;
+        this.listings.upsert(listing, performance.now());
+        this.heard.set(listing.room, performance.now());
       });
       // Newcomers hear about our match straight away instead of waiting for the next repeat
       this.room.onPeerJoin(({ peerId }) => this.announce(peerId));
@@ -121,6 +125,11 @@ export class Lobby {
   /** Matches currently advertised by other players (and by us, if we host one). */
   live(): Listing[] {
     return this.listings.live(performance.now());
+  }
+
+  /** Milliseconds since another player advertised `room` (Infinity if never). */
+  silentFor(room: string) {
+    return performance.now() - (this.heard.get(room) ?? -Infinity);
   }
 
   get peerCount() {
