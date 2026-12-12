@@ -1,5 +1,7 @@
 import type { Vector3 } from 'three';
 import type { Look } from '../render/characters';
+import type { WeaponId } from '../content/pickups';
+import { WEAPON_ORDER } from '../content/weapons';
 
 /** A player's movement state, sent ~30 times a second over the fast channel. */
 export interface PlayerState {
@@ -18,6 +20,8 @@ export interface PlayerState {
   invisible: boolean;
   /** [powerups] Brr-zerk: triple damage, shown as a red glow. */
   brrzerk: boolean;
+  /** [viewmodel] Weapon in hand, drawn on their model. Older clients send nothing there: a Snowball. */
+  weapon?: WeaponId;
 }
 
 export interface Hello {
@@ -70,6 +74,20 @@ const STACKS_MASK = 0b111;
 /** [powerups] Power-up flags, above the stacks bits; older clients send 0 there. */
 const INVISIBLE = 1 << 5;
 const BRRZERK = 1 << 6;
+/** [viewmodel] Held weapon: its WEAPON_ORDER index in bits 7-9. Bits 10-11 belong to ability animations. */
+const WEAPON_SHIFT = 7;
+const WEAPON_MASK = 0b111;
+
+/** [viewmodel] A weapon's slot index for the state packet; anything unknown is the Snowball (0). */
+export function weaponBits(weapon: WeaponId | undefined): number {
+  const index = weapon ? WEAPON_ORDER.indexOf(weapon) : 0;
+  return (Math.max(0, index) & WEAPON_MASK) << WEAPON_SHIFT;
+}
+
+/** [viewmodel] The held weapon from a flags value. Old packets (0) and out-of-range indexes are the Snowball. */
+export function weaponFromFlags(flags: number): WeaponId {
+  return WEAPON_ORDER[(flags >> WEAPON_SHIFT) & WEAPON_MASK] ?? 'snowball';
+}
 
 export function encodeState(
   time: number,
@@ -83,6 +101,7 @@ export function encodeState(
   stacks = 0,
   invisible = false, // [powerups]
   brrzerk = false, // [powerups]
+  weapon: WeaponId = 'snowball', // [viewmodel]
 ): Float32Array<ArrayBuffer> {
   const packed = (Math.max(0, Math.min(STACKS_MASK, Math.round(stacks))) & STACKS_MASK) << STACKS_SHIFT;
   return new Float32Array([
@@ -95,7 +114,7 @@ export function encodeState(
     velocity.z,
     yaw,
     pitch,
-    (crouching ? CROUCHING : 0) | (frozen ? FROZEN : 0) | packed | (invisible ? INVISIBLE : 0) | (brrzerk ? BRRZERK : 0),
+    (crouching ? CROUCHING : 0) | (frozen ? FROZEN : 0) | packed | (invisible ? INVISIBLE : 0) | (brrzerk ? BRRZERK : 0) | weaponBits(weapon),
     health,
   ]);
 }
@@ -118,5 +137,6 @@ export function decodeState(data: unknown): PlayerState | null {
     stacks: (floats[9] >> STACKS_SHIFT) & STACKS_MASK,
     invisible: (floats[9] & INVISIBLE) !== 0,
     brrzerk: (floats[9] & BRRZERK) !== 0,
+    weapon: weaponFromFlags(floats[9]), // [viewmodel]
   };
 }

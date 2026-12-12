@@ -1,0 +1,330 @@
+/* [santa] The "you got frozen" screen: frosted edges, a crying Santa and the thaw countdown. Never takes input. */
+
+#frozen-screen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--ui-font, ui-rounded, system-ui, sans-serif);
+  color: var(--ui-ink, #12304a);
+}
+
+#frozen-screen[hidden] {
+  display: none;
+}
+
+/* ---- Frost creeping in from the edges ---- */
+
+.fz-frost {
+  position: absolute;
+  inset: 0;
+  animation: fz-fade-in 0.35s ease-out both;
+}
+
+.fz-frost::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(ellipse at center, rgba(200, 235, 255, 0) 38%, rgba(190, 228, 255, 0.28) 58%, rgba(228, 245, 255, 0.82) 78%, #ffffff 96%);
+  animation: fz-creep 0.9s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.fz-frost::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 60px 18px rgba(255, 255, 255, 0.75), inset 0 0 140px 30px rgba(120, 190, 240, 0.35);
+}
+
+.fz-crystal {
+  --size: calc(var(--s, 1) * min(30vh, 220px));
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(var(--size) / -2);
+  color: #ffffff;
+  filter: drop-shadow(0 0 6px rgba(80, 170, 240, 0.8));
+  opacity: 0.92;
+  animation: fz-crystal 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.fz-crystal svg {
+  width: 100%;
+  height: 100%;
+}
+
+.fz-crystal.tl { left: 4%; top: 6%; }
+.fz-crystal.tl2 { left: 17%; top: 2%; }
+.fz-crystal.tr { right: 4%; top: 8%; margin-left: 0; margin-right: calc(var(--size) / -2); }
+.fz-crystal.tr2 { right: 16%; top: 1%; margin-left: 0; margin-right: calc(var(--size) / -2); }
+.fz-crystal.bl { left: 3%; bottom: 6%; margin-top: 0; margin-bottom: calc(var(--size) / -2); }
+.fz-crystal.bl2 { left: 15%; bottom: 0; margin-top: 0; margin-bottom: calc(var(--size) / -2); }
+.fz-crystal.br { right: 4%; bottom: 5%; margin: 0 calc(var(--size) / -2) calc(var(--size) / -2) 0; }
+.fz-crystal.br2 { right: 17%; bottom: 0; margin: 0 calc(var(--size) / -2) calc(var(--size) / -2) 0; }
+
+/* ---- Santa and the countdown ---- */
+
+.fz-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  animation: fz-pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+.fz-santa {
+  position: relative;
+  height: min(42vh, 330px);
+  aspect-ratio: 200 / 220;
+  animation: fz-sniffle 1.6s ease-in-out 0.4s infinite;
+}
+
+/* An icy halo so Santa reads against any background */
+.fz-santa::before {
+  content: '';
+  position: absolute;
+  inset: -8% -14%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(214, 238, 255, 0.75) 45%, rgba(214, 238, 255, 0) 70%);
+}
+
+.fz-santa svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.santa-tear {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+
+.santa-tear.big {
+  animation: fz-tear 1.7s ease-in 0.15s infinite both;
+}
+
+.santa-tear.small {
+  animation: fz-well 1.7s ease-in-out 0.5s infinite both;
+}
+
+.santa-track {
+  animation: fz-track 1.7s ease-out 0.15s infinite both;
+}
+
+.santa-frown {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fz-wobble 0.32s ease-in-out infinite alternate;
+}
+
+.santa-brows {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: fz-brows 1.6s ease-in-out 0.4s infinite;
+}
+
+.santa-pom {
+  transform-box: view-box;
+  transform-origin: 170px 100px;
+  animation: fz-dangle 1.6s ease-in-out 0.4s infinite;
+}
+
+.fz-title {
+  padding: 5px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 14px rgba(15, 79, 128, 0.3);
+  font-size: clamp(18px, 3.6vh, 28px);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.fz-title strong {
+  color: #c81d2a;
+}
+
+.fz-sub {
+  font-size: clamp(14px, 2.6vh, 20px);
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 0 #0f4f80, 0 0 8px rgba(15, 79, 128, 0.9);
+}
+
+.fz-sub span {
+  display: inline-block;
+  min-width: 1.6em;
+  text-align: left;
+  font-size: 1.25em;
+}
+
+.fz-sub span.pop {
+  animation: fz-count 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.fz-track {
+  width: min(220px, 40vw);
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.45);
+  overflow: hidden;
+}
+
+.fz-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #5fb8f0, #ffffff);
+  transform-origin: left center;
+}
+
+/* Snowflakes drifting down past Santa */
+.fz-flakes {
+  position: absolute;
+  inset: -10% -30% 20%;
+  overflow: hidden;
+}
+
+.fz-flakes i {
+  position: absolute;
+  left: var(--x);
+  top: -10%;
+  font-style: normal;
+  font-size: clamp(12px, 2.6vh, 20px);
+  color: #ffffff;
+  text-shadow: 0 0 4px rgba(31, 127, 196, 0.9);
+  animation: fz-flake var(--t) linear var(--d) infinite both;
+}
+
+/* ---- Thaw-out on respawn ---- */
+
+#frozen-screen.thaw .fz-frost {
+  animation: fz-melt 0.38s ease-in both;
+}
+
+#frozen-screen.thaw .fz-card {
+  animation: fz-thaw 0.38s ease-in both;
+}
+
+/* ---- Phones: a little smaller so the touch controls stay clear ---- */
+
+.brr-touch .fz-santa {
+  height: min(36vh, 200px);
+}
+
+.brr-touch .fz-card {
+  top: 50%;
+  gap: 3px;
+}
+
+.brr-touch .fz-crystal {
+  --size: calc(var(--s, 1) * min(26vh, 160px));
+}
+
+/* ---- Keyframes ---- */
+
+@keyframes fz-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes fz-creep {
+  from { transform: scale(1.35); }
+  to { transform: scale(1); }
+}
+
+@keyframes fz-crystal {
+  from { transform: scale(0) rotate(-40deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 0.92; }
+}
+
+@keyframes fz-pop {
+  from { transform: translate(-50%, -50%) scale(0.6); opacity: 0; }
+  to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+
+@keyframes fz-sniffle {
+  0%, 100% { transform: translate(0, 0) rotate(0); }
+  8% { transform: translate(-2px, 1px) rotate(-1.5deg); }
+  16% { transform: translate(2px, 2px) rotate(1.5deg); }
+  24% { transform: translate(-1px, 1px) rotate(-1deg); }
+  32% { transform: translate(0, 0) rotate(0); }
+  60% { transform: translate(0, 3px) rotate(0); }
+}
+
+@keyframes fz-tear {
+  0% { transform: translate(72px, 104px) scale(0.15); opacity: 0; }
+  18% { transform: translate(72px, 111px) scale(1); opacity: 1; }
+  30% { transform: translate(71px, 116px) scale(1, 1.05); opacity: 1; }
+  58% { transform: translate(69px, 138px) scale(0.95, 1.12); opacity: 1; }
+  80% { transform: translate(67px, 170px) scale(0.85, 1.2); opacity: 1; }
+  100% { transform: translate(66px, 205px) scale(0.7, 1.25); opacity: 0; }
+}
+
+@keyframes fz-well {
+  0% { transform: translate(128px, 108px) scale(0.2); opacity: 0.3; }
+  50% { transform: translate(128px, 111px) scale(0.85); opacity: 1; }
+  70% { transform: translate(128px, 112px) scale(0.95, 1); opacity: 1; }
+  100% { transform: translate(128px, 108px) scale(0.2); opacity: 0.3; }
+}
+
+@keyframes fz-track {
+  0%, 20% { opacity: 0.2; }
+  60% { opacity: 0.75; }
+  100% { opacity: 0.35; }
+}
+
+@keyframes fz-wobble {
+  from { transform: scale(1, 1) translateY(0); }
+  to { transform: scale(0.94, 0.8) translateY(1px); }
+}
+
+@keyframes fz-brows {
+  0%, 100% { transform: translateY(0); }
+  12% { transform: translateY(-3px); }
+  30% { transform: translateY(0); }
+}
+
+@keyframes fz-dangle {
+  0%, 100% { transform: rotate(0); }
+  12% { transform: rotate(8deg); }
+  28% { transform: rotate(-5deg); }
+  45% { transform: rotate(2deg); }
+}
+
+@keyframes fz-count {
+  from { transform: scale(1.7); }
+  to { transform: scale(1); }
+}
+
+@keyframes fz-flake {
+  from { transform: translate(0, 0) rotate(0); opacity: 0; }
+  15% { opacity: 1; }
+  to { transform: translate(20px, 70vh) rotate(180deg); opacity: 0; }
+}
+
+@keyframes fz-melt {
+  from { opacity: 1; transform: scale(1); }
+  to { opacity: 0; transform: scale(1.15); }
+}
+
+@keyframes fz-thaw {
+  from { transform: translate(-50%, -50%) scale(1); opacity: 1; filter: blur(0); }
+  to { transform: translate(-50%, -60%) scale(1.2); opacity: 0; filter: blur(6px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fz-santa,
+  .santa-frown,
+  .santa-brows,
+  .santa-pom,
+  .fz-flakes i {
+    animation: none;
+  }
+}

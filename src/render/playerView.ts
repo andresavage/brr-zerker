@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { buildRiggedCharacter, disposeCharacter, type Look, type Rig } from './characters';
 import { advancePhase, IDLE_ARM_SWAY, limbSwing, localVelocity } from './gait';
 import { packScale } from '../sim/snowpack'; // [abilities]
+import type { WeaponId } from '../content/pickups'; // [viewmodel]
+import type { CharacterId } from '../content/characters'; // [viewmodel]
+import { TRAPPERS } from './characters/trapper'; // [viewmodel]
+import { buildWeaponModel } from './pickupModels'; // [viewmodel]
+import { isThrown, RECOIL, recoilCurve, THROW_TIME, throwPose } from './viewmodelMath'; // [viewmodel]
 
 /** What the view needs from a player each frame; `RemotePlayer` provides it. */
 export interface PlayerPose {
@@ -17,6 +22,35 @@ export interface PlayerPose {
   readonly invisible?: boolean;
   /** [powerups] Brr-zerk: red glow. */
   readonly brrzerk?: boolean;
+  /** [viewmodel] Weapon in their right hand; absent = Snowball. */
+  readonly weapon?: WeaponId;
+  /** [viewmodel] Look pitch (+ = up), to aim the held weapon. */
+  readonly pitch?: number;
+}
+
+/**
+ * [viewmodel] Where each character holds a weapon, in model coordinates (facing +z, right hand at -x):
+ * the grip on the right arm, how far the arm is raised forward (rotation about the shoulder's x axis), and size.
+ */
+interface Grip {
+  hand: [number, number, number];
+  raise: number;
+  scale: number;
+}
+function gripFor(character: CharacterId): Grip {
+  switch (character) {
+    case 'penguin':
+      return { hand: [-0.62, 0.6, 0.12], raise: -0.75, scale: 0.7 };
+    case 'bear':
+      return { hand: [-0.92, 0.6, 0.3], raise: -0.85, scale: 0.95 };
+    case 'snowman':
+      // Stick arms point up and out: tip the branch forward and grip it partway along
+      return { hand: [-0.8, 1.66, 0.08], raise: 0.9, scale: 0.8 };
+    default: {
+      const b = TRAPPERS[character].bulk;
+      return { hand: [-0.65 * b, 0.76, 0.14], raise: -0.85, scale: 0.8 };
+    }
+  }
 }
 
 // [powerups] Shared by every player: one see-through ice material and one glow texture.
@@ -82,6 +116,11 @@ export class PlayerView {
   // [powerups] Whiteout swaps every mesh to GHOST; originals are kept to swap back.
   private ghosted = false;
   private readonly originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+  /** [viewmodel] Weapon in the right hand; parented to the right arm's limb group. */
+  readonly heldWeapon = new THREE.Group();
+  private heldId: WeaponId | null = null;
+  private heldRecoil = 99;
+  private grip: Grip = gripFor('penguin');
   private readonly glow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: glowMap(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
   );
@@ -108,6 +147,7 @@ export class PlayerView {
     const ghosted = this.ghosted; // [powerups] rebuild, then re-apply Whiteout to the new model
     this.setGhost(false);
     this.facing.remove(this.model);
+    this.heldWeapon.removeFromParent(); // [viewmodel] kept across rebuilds; buildModel re-attaches it
     disposeCharacter(this.model);
     this.buildModel();
     this.setGhost(ghosted); // [powerups]
@@ -177,6 +217,8 @@ export class PlayerView {
     model.rotation.x = GAIT.lean * leanForward;
     model.scale.set(1 - idle * 0.015, 1 + idle * 0.025, 1 - idle * 0.015);
     this.swingLimbs(walk, idle);
+    this.setHeldWeapon(pose.weapon ?? 'snowball'); // [viewmodel]
+    this.poseHeld(dt, pose.pitch ?? 0); // [viewmodel]
 
     // [abilities] Snowpack growth, eased; scales about the feet, name tag included
     this.growth = THREE.MathUtils.damp(this.growth, packScale(pose.stacks ?? 0), 8, dt || 1);
@@ -218,10 +260,64 @@ export class PlayerView {
     }
   }
 
+  /** [viewmodel] Puts a weapon in their right hand; no-op if it's already there. */
+  setHeldWeapon(id: WeaponId) {
+    if (id === this.heldId) return;
+    this.heldId = id;
+    for (const old of [...this.heldWeapon.children]) {
+      this.heldWeapon.remove(old);
+      old.traverse((o) => {
+        if (o instanceof THREE.Mesh) this.originals.delete(o);
+      });
+      disposeCharacter(old);
+    }
+    const model = buildWeaponModel(id);
+    model.rotation.y = Math.PI; // weapon models point -z; characters face +z
+    this.heldWeapon.add(model);
+    // Whiteout on: the new weapon is see-through too
+    if (this.ghosted) {
+      model.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        this.originals.set(o, o.material);
+        o.material = GHOST;
+      });
+    }
+  }
+
+  /** [viewmodel] Their throw went off: kick the held weapon (or swing the throwing arm). */
+  recoilHeld() {
+    this.heldRecoil = 0;
+  }
+
+  /** [viewmodel] Right arm raised to hold the weapon out front, aimed with their look; recoil and throw swing. */
+  private poseHeld(dt: number, pitch: number) {
+    const arm = this.rig.arms.find((a) => a.side === -1);
+    if (!arm || !this.heldId) return;
+    this.heldRecoil += dt;
+    const id = this.heldId;
+    const r = recoilCurve(this.heldRecoil, RECOIL[id].recover);
+    const throwing = isThrown(id) && this.heldRecoil < THROW_TIME;
+    const th = throwing ? throwPose(this.heldRecoil) : { reach: 0, lift: 0, ball: true };
+    // Keep a little of the walk swing so the arm doesn't look bolted on
+    const swing = arm.joint.rotation.x * 0.25;
+    const lean = Math.sign(this.grip.raise) || -1;
+    arm.joint.rotation.x = this.grip.raise + swing + lean * (th.reach * 0.7 + th.lift * 0.4) + lean * r * 0.12;
+    arm.joint.rotation.z = 0;
+    // Weapon level with the look direction, whatever the arm is doing; muzzle kicks up with recoil
+    this.heldWeapon.rotation.x = -arm.joint.rotation.x - pitch * 0.8 - r * RECOIL[id].rise * 1.5;
+    this.heldWeapon.children[0].visible = th.ball;
+  }
+
   private buildModel() {
     const { root, rig } = buildRiggedCharacter(this.look);
     this.model = root;
     this.rig = rig;
+    // [viewmodel] held weapon on the right hand
+    this.grip = gripFor(this.look.character);
+    const hand = rig.arms.find((a) => a.side === -1)?.joint.children[0] ?? root;
+    hand.add(this.heldWeapon);
+    this.heldWeapon.position.set(...this.grip.hand);
+    this.heldWeapon.scale.setScalar(this.grip.scale);
     // Measure before attaching: once attached, setFromObject measures in world space, so the
     // tag would end up offset by wherever the player happened to be standing.
     this.height = new THREE.Box3().setFromObject(root).max.y || 1.8;
