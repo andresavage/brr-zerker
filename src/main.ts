@@ -134,12 +134,12 @@ const session = new Session(
       const { remote, view } = remoteFor(peerId);
       remote.name = hello.name.slice(0, 20);
       view.setName(remote.name);
-      hud.feed(`${remote.name} joined`);
-      if (!scores.has(peerId)) scores.set(peerId, 0);
-      showScores();
       view.setLook(parseLook(hello.look));
+      // Later hellos are name or loadout changes, not new arrivals
       if (!greeted.has(peerId)) hud.feed(`${remote.name} joined`);
       greeted.add(peerId);
+      if (!scores.has(peerId)) scores.set(peerId, 0);
+      showScores();
     },
     onState(peerId, data) {
       const state = decodeState(data);
