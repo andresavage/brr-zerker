@@ -3,7 +3,7 @@
 
 import * as THREE from 'three';
 import type { Skin } from '../../content/characters';
-import { furRing, lumpy, mat, part, sternEyes, type Built } from './parts';
+import { emptyRig, furRing, limb, lumpy, mat, part, sternEyes, type Built } from './parts';
 
 export interface TrapperLook {
   tone: string; // skin
@@ -22,6 +22,7 @@ export const TRAPPERS = {
 
 export function buildTrapper(s: Skin, look: TrapperLook): Built {
   const g = new THREE.Group();
+  const rig = emptyRig();
   const coat = mat(s.body, { rough: 0.9 });
   const skin = mat(look.tone, { rough: 0.7 });
   const hair = mat(look.hair, { rough: 1, flat: true });
@@ -29,15 +30,17 @@ export function buildTrapper(s: Skin, look: TrapperLook): Built {
   const b = look.bulk;
 
   for (const side of [-1, 1]) {
-    part(g, new THREE.BoxGeometry(0.26, 0.22, 0.42), boots, { pos: [side * 0.19, 0.11, 0.05] });
-    part(g, new THREE.CapsuleGeometry(0.13, 0.36, 6, 10), mat('#2c313b'), { pos: [side * 0.19, 0.48, 0] });
+    const leg = limb(g, rig.legs, side, [side * 0.19, 0.78, 0]);
+    part(leg, new THREE.BoxGeometry(0.26, 0.22, 0.42), boots, { pos: [side * 0.19, 0.11, 0.05] });
+    part(leg, new THREE.CapsuleGeometry(0.13, 0.36, 6, 10), mat('#2c313b'), { pos: [side * 0.19, 0.48, 0] });
     // Arms in coat sleeves, fur cuffs, bare hands
-    part(g, new THREE.CapsuleGeometry(0.15 * b, 0.52, 6, 12), coat, { pos: [side * 0.56 * b, 1.2, 0.02], rot: [0.1, 0, side * 0.2] });
-    part(g, lumpy(0.15, 1, 0.3, 40 + side), mat(s.fur, { flat: true, rough: 1 }), {
+    const arm = limb(g, rig.arms, side, [side * 0.5 * b, 1.48, 0.02]);
+    part(arm, new THREE.CapsuleGeometry(0.15 * b, 0.52, 6, 12), coat, { pos: [side * 0.56 * b, 1.2, 0.02], rot: [0.1, 0, side * 0.2] });
+    part(arm, lumpy(0.15, 1, 0.3, 40 + side), mat(s.fur, { flat: true, rough: 1 }), {
       pos: [side * 0.63 * b, 0.87, 0.05],
       scale: [1.3, 0.75, 1.3],
     });
-    part(g, new THREE.SphereGeometry(0.1, 12, 10), skin, { pos: [side * 0.65 * b, 0.75, 0.06] });
+    part(arm, new THREE.SphereGeometry(0.1, 12, 10), skin, { pos: [side * 0.65 * b, 0.75, 0.06] });
     part(g, new THREE.SphereGeometry(0.055, 8, 6), skin, { pos: [side * 0.24, 1.86, 0.01] });
   }
 
@@ -72,6 +75,7 @@ export function buildTrapper(s: Skin, look: TrapperLook): Built {
     root: g,
     head: { pos: [0, 2.12, 0.03], w: 0.56 },
     neck: { pos: [0, 1.4, 0.18], w: 0.8 * b },
+    rig,
   };
 }
 

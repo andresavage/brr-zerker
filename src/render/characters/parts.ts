@@ -15,6 +15,37 @@ export interface Built {
   root: THREE.Group;
   head: Anchor; // top of the head
   neck: Anchor;
+  rig: Rig;
+}
+
+/** A joint the in-game view swings: rotate `joint` about x to swing the limb forward and back. */
+export interface Limb {
+  joint: THREE.Group;
+  /** -1 = the character's right (-x), 1 = its left (+x). */
+  side: number;
+}
+
+/** Limbs that walk. Menus never touch these, so models look the same there. */
+export interface Rig {
+  legs: Limb[];
+  arms: Limb[];
+}
+
+export const emptyRig = (): Rig => ({ legs: [], arms: [] });
+
+/**
+ * Adds a limb joint at `at` (hip or shoulder) and returns a group to build the limb in,
+ * using the same model coordinates as everything else.
+ */
+export function limb(parent: THREE.Object3D, limbs: Limb[], side: number, at: V3): THREE.Group {
+  const joint = new THREE.Group();
+  joint.position.set(...at);
+  parent.add(joint);
+  const local = new THREE.Group();
+  local.position.set(-at[0], -at[1], -at[2]);
+  joint.add(local);
+  limbs.push({ joint, side });
+  return local;
 }
 
 interface MatOpts {

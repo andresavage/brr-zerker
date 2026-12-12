@@ -214,7 +214,8 @@ const menus = createMenus({
 });
 
 // Lets automated browser tests inspect the multiplayer state; stripped from production builds
-if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat } });
+// [visualfix] input lets test scripts turn the local player (dev builds only)
+if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat, input } });
 if (import.meta.env.DEV) Object.assign(window, { brrFx: { sfx, splats, snowballs, input } }); // [fx]
 
 function fitToWindow() {

@@ -2,19 +2,22 @@
 
 import * as THREE from 'three';
 import type { Skin } from '../../content/characters';
-import { furRing, mat, part, sternEyes, type Built } from './parts';
+import { emptyRig, furRing, limb, mat, part, sternEyes, type Built } from './parts';
 
 const LEATHER = '#4a3020';
 
 export function buildPenguin(s: Skin): Built {
   const g = new THREE.Group();
+  const rig = emptyRig();
   const body = mat(s.body, { rough: 0.6 });
   const accent = mat(s.accent);
 
   for (const side of [-1, 1]) {
-    part(g, new THREE.SphereGeometry(0.16, 12, 8), accent, { pos: [side * 0.18, 0.05, 0.12], scale: [1, 0.4, 1.6] });
+    const foot = limb(g, rig.legs, side, [side * 0.18, 0.4, 0.04]);
+    part(foot, new THREE.SphereGeometry(0.16, 12, 8), accent, { pos: [side * 0.18, 0.05, 0.12], scale: [1, 0.4, 1.6] });
     // Flippers, held out and ready
-    part(g, new THREE.SphereGeometry(0.17, 12, 10), body, {
+    const flipper = limb(g, rig.arms, side, [side * 0.5, 1.02, 0.02]);
+    part(flipper, new THREE.SphereGeometry(0.17, 12, 10), body, {
       pos: [side * 0.55, 0.78, 0.02],
       rot: [0, 0, side * 0.5],
       scale: [0.4, 1.5, 0.85],
@@ -53,5 +56,6 @@ export function buildPenguin(s: Skin): Built {
     root: g,
     head: { pos: [0, 1.5, 0], w: 0.66 },
     neck: { pos: [0, 0.98, 0.04], w: 1.08 },
+    rig,
   };
 }
