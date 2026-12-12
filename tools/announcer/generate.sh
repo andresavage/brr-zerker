@@ -47,6 +47,8 @@ CLIPS=(
   "one-minute|One minute remaining!"
   "fight|Fight!"
   "round|New round!"
+  # [santa] Your own freeze: a sad Santa
+  "santa-sad|Ho ho... oh no!"
 )
 
 # Trim leading/trailing silence, then shape: rumble cut, a warm boom around 140 Hz, presence at 3 kHz,
