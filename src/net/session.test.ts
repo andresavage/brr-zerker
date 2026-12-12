@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Hello } from './protocol';
 
-const PENGUIN = { character: 'penguin', skin: 'classic', hat: 'none', neck: 'none' } as const;
-const BEAR = { character: 'bear', skin: 'classic', hat: 'none', neck: 'none' } as const;
+const PENGUIN = { character: 'penguin', skin: 'classic', hat: 'none', neck: 'none', jacket: 'none', boots: 'none' } as const;
+const BEAR = { character: 'bear', skin: 'classic', hat: 'none', neck: 'none', jacket: 'none', boots: 'none' } as const;
 
 interface FakeAction {
   send: ReturnType<typeof vi.fn>;
@@ -41,6 +41,9 @@ const events = () => ({
   onThrow: vi.fn(),
   onHit: vi.fn(),
   onFreeze: vi.fn(),
+  onPickup: vi.fn(),
+  onPickupSync: vi.fn(),
+  pickupSnapshot: () => ({ left: [] }),
 });
 
 describe('Session hello', () => {
