@@ -1,0 +1,228 @@
+// [viewmodel] The weapon in your own hand, bottom right of the first-person view.
+// Drawn in its own scene after the world with the depth buffer cleared, so it never clips into walls.
+
+import * as THREE from 'three';
+import type { WeaponId } from '../content/pickups';
+import { getCharacter, getSkin } from '../content/characters';
+import type { Look } from './characters';
+import { mat } from './characters/parts';
+import { advancePhase } from './gait';
+import { buildWeaponModel } from './pickupModels';
+import {
+  angleDelta,
+  isThrown,
+  RECOIL,
+  recoilCurve,
+  swayTarget,
+  SWITCH_TIME,
+  switchPose,
+  THROW_TIME,
+  throwPose,
+  walkBob,
+} from './viewmodelMath';
+
+type V3 = [number, number, number];
+
+/** How each weapon sits in the hand: offset of the model from the grip, and its scale. */
+const HOLD: Record<WeaponId, { pos: V3; scale: number }> = {
+  snowball: { pos: [0, 0.06, -0.03], scale: 0.6 },
+  slushgun: { pos: [0, 0.1, -0.02], scale: 0.62 },
+  flurry: { pos: [0, 0.11, -0.04], scale: 0.58 },
+  icicle: { pos: [0, 0.08, -0.04], scale: 0.6 },
+  avalanche: { pos: [0.01, 0.12, 0.02], scale: 0.6 },
+  snowbomb: { pos: [0, 0.1, -0.02], scale: 0.62 },
+};
+
+/** Vertical field of view for the weapon: narrower than the wide world view, so it isn't stretched. */
+const FOV = 55;
+/** Horizontal speed at which the walk bob is at full strength, m/s. */
+const FULL_BOB_SPEED = 7;
+
+export interface ViewmodelFrame {
+  weapon: WeaponId;
+  /** Horizontal speed, m/s. */
+  speed: number;
+  grounded: boolean;
+  yaw: number;
+  pitch: number;
+}
+
+export class Viewmodel {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 10);
+  /** Hidden in menus and while frozen. */
+  visible = false;
+  /** Bottom-right anchor; moves with the screen shape. */
+  private readonly anchor = new THREE.Group();
+  /** Bob, sway, recoil and switch. */
+  private readonly holder = new THREE.Group();
+  private readonly hand = new THREE.Group();
+  private readonly models = new Map<WeaponId, THREE.Group>();
+  // Own materials (not the shared `mat` cache): their colours change with the player's look
+  private readonly sleeve = new THREE.MeshStandardMaterial({ color: '#3b6fa0', roughness: 0.85 });
+  private readonly mitten = new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.9, flatShading: true });
+
+  private shown: WeaponId = 'snowball';
+  private pending: WeaponId = 'snowball';
+  private switchT = SWITCH_TIME;
+  private fireT = 99;
+  private throwT = 99;
+  private fired: WeaponId = 'snowball';
+  private phase = 0;
+  private walk = 0;
+  private readonly sway = new THREE.Vector2();
+  private lastYaw = NaN;
+  private lastPitch = 0;
+  private aspect = 0;
+  private small = false;
+
+  constructor() {
+    this.scene.add(new THREE.HemisphereLight('#f2f8ff', '#8295ab', 2.3));
+    const sun = new THREE.DirectionalLight('#ffffff', 2.4);
+    sun.position.set(0.6, 1, 0.8);
+    this.scene.add(sun);
+    this.scene.add(this.anchor);
+    this.anchor.add(this.holder);
+    this.holder.add(this.hand);
+    this.buildHand();
+    this.show('snowball');
+  }
+
+  /** Sleeve and mitten colours from the player's character. */
+  setLook(look: Look) {
+    const skin = getSkin(getCharacter(look.character), look.skin);
+    this.sleeve.color.set(skin.body);
+    this.mitten.color.set(skin.accent);
+  }
+
+  /** A shot went off (called from the fixed-rate loop). */
+  fire(weapon: WeaponId) {
+    this.fired = weapon;
+    this.fireT = 0;
+    if (isThrown(weapon)) this.throwT = 0;
+  }
+
+  update(dt: number, f: ViewmodelFrame, aspect: number, small: boolean) {
+    if (aspect !== this.aspect || small !== this.small) this.layout(aspect, small);
+
+    // Switch: lower the old weapon, raise the new one
+    if (f.weapon !== this.pending) {
+      this.pending = f.weapon;
+      // Switching back mid-lower just raises the one in hand again
+      this.switchT = f.weapon === this.shown && this.switchT < SWITCH_TIME / 2 ? SWITCH_TIME - this.switchT : 0;
+    }
+    this.switchT += dt;
+    const sw = switchPose(this.switchT);
+    if (sw.showNew && this.shown !== this.pending) this.show(this.pending);
+
+    // Walk bob, synced to how fast we move on the ground
+    const speed = f.grounded ? f.speed : 0;
+    this.walk = THREE.MathUtils.damp(this.walk, Math.min(speed / FULL_BOB_SPEED, 1), 8, dt);
+    this.phase = advancePhase(this.phase, speed * dt, 2.4);
+    const bob = walkBob(this.phase, this.walk);
+
+    // Sway: trails behind mouse look
+    if (Number.isNaN(this.lastYaw) || dt <= 0) {
+      this.lastYaw = f.yaw;
+      this.lastPitch = f.pitch;
+    }
+    const rate = dt > 0 ? 1 / dt : 0;
+    const target = swayTarget(angleDelta(this.lastYaw, f.yaw) * rate, (f.pitch - this.lastPitch) * rate);
+    this.lastYaw = f.yaw;
+    this.lastPitch = f.pitch;
+    this.sway.x = THREE.MathUtils.damp(this.sway.x, target.x, 10, dt);
+    this.sway.y = THREE.MathUtils.damp(this.sway.y, target.y, 10, dt);
+
+    // Recoil, sized by weapon
+    this.fireT += dt;
+    const profile = RECOIL[this.fired];
+    const r = recoilCurve(this.fireT, profile.recover);
+    const jitter = profile.jitter * r;
+
+    // Throw swing for the Snowball and Snow Bomb
+    this.throwT += dt;
+    const thrown = this.throwT < THROW_TIME && isThrown(this.shown);
+    const th = thrown ? throwPose(this.throwT) : { reach: 0, lift: 0, ball: true };
+    const model = this.models.get(this.shown);
+    if (model) model.visible = th.ball;
+
+    const h = this.holder;
+    h.position.set(
+      bob.x + this.sway.x + (Math.random() - 0.5) * jitter - th.reach * 0.05,
+      bob.y + this.sway.y + (Math.random() - 0.5) * jitter - sw.lower * 0.32 + th.lift * 0.09,
+      profile.kick * r * (thrown ? 0 : 1) - th.reach * 0.2,
+    );
+    h.rotation.set(
+      profile.rise * r * (thrown ? 0 : 1) - sw.lower * 0.7 + th.lift * 0.5 - th.reach * 0.25,
+      this.sway.x * 2,
+      -sw.lower * 0.3 + th.reach * 0.35,
+    );
+  }
+
+  /** Draw over the world: call after rendering the main scene. */
+  render(renderer: THREE.WebGLRenderer) {
+    if (!this.visible) return;
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.clearDepth();
+    renderer.render(this.scene, this.camera);
+    renderer.autoClear = autoClear;
+  }
+
+  /** Anchor the hand bottom right, whatever the screen shape; smaller on phones. */
+  private layout(aspect: number, small: boolean) {
+    this.aspect = aspect;
+    this.small = small;
+    this.camera.aspect = aspect;
+    this.camera.updateProjectionMatrix();
+    const depth = 0.6;
+    const halfH = depth * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    const halfW = halfH * aspect;
+    // Phones: smaller and lower, peeking up under the touch buttons rather than covering Fire
+    const scale = small ? 0.38 : 0.52;
+    // Keep it in from the right edge on narrow screens, and off the middle on wide ones
+    this.anchor.position.set(Math.min(halfW * 0.5, 0.3), -halfH * (small ? 0.8 : 0.6), -depth);
+    this.anchor.scale.setScalar(scale);
+    // Muzzle angled a touch in towards the crosshair
+    this.anchor.rotation.set(0.04, 0.1, 0);
+  }
+
+  private show(id: WeaponId) {
+    for (const [key, m] of this.models) m.visible = key === id;
+    let model = this.models.get(id);
+    if (!model) {
+      model = buildWeaponModel(id);
+      model.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.frustumCulled = false;
+      });
+      const hold = HOLD[id];
+      model.position.set(...hold.pos);
+      model.scale.setScalar(hold.scale);
+      this.models.set(id, model);
+      this.holder.add(model);
+    }
+    model.visible = true;
+    this.shown = id;
+  }
+
+  /** A mitten gripping the weapon from below, with a sleeve running off the bottom right of the screen. */
+  private buildHand() {
+    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 10), this.mitten);
+    mitten.scale.set(1, 0.85, 1.25);
+    this.hand.add(mitten);
+    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), this.mitten);
+    thumb.position.set(-0.05, 0.03, -0.02);
+    this.hand.add(thumb);
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.05, 12), mat('#f2e6d0', { flat: true }));
+    cuff.position.set(0.03, -0.04, 0.07);
+    cuff.rotation.set(1.1, 0, -0.4);
+    this.hand.add(cuff);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.5, 12), this.sleeve);
+    sleeve.position.set(0.12, -0.17, 0.28);
+    sleeve.rotation.set(1.1, 0, -0.4);
+    this.hand.add(sleeve);
+    this.hand.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.frustumCulled = false;
+    });
+  }
+}

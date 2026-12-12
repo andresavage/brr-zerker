@@ -3,6 +3,7 @@ import { MathUtils, Vector3 } from 'three';
 import type { Arena } from '../sim/arena';
 import { PLAYER } from '../sim/constants';
 import type { PlayerState } from './protocol';
+import type { WeaponId } from '../content/pickups';
 
 /** Draw other players this far in the past, so there are usually two updates to blend between. */
 const INTERPOLATION_DELAY_MS = 100;
@@ -37,6 +38,8 @@ export class RemotePlayer {
   /** [powerups] Whiteout (near-invisible) and Brr-zerk (red glow). */
   invisible = false;
   brrzerk = false;
+  /** [viewmodel] Weapon in hand. */
+  weapon: WeaponId = 'snowball';
 
   private readonly states: PlayerState[] = [];
   private lastHeard = performance.now();
@@ -121,5 +124,6 @@ export class RemotePlayer {
     this.stacks = nearest.stacks;
     this.invisible = nearest.invisible; // [powerups]
     this.brrzerk = nearest.brrzerk; // [powerups]
+    this.weapon = nearest.weapon ?? 'snowball'; // [viewmodel]
   }
 }
