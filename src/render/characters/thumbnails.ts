@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CHARACTER_KINDS, type CharacterKind } from '../../sim/characters';
-import { createCharacterModel } from './index';
+import { createCharacterModel, disposeModel } from './index';
 
 /** Every thumbnail uses the same framing, so the penguin looks small next to the bear. */
 const FRAME_HEIGHT = 1.9;
@@ -37,6 +37,7 @@ export function renderCharacterThumbnails(width: number, height: number, scarfCo
     renderer.render(scene, camera);
     urls[kind] = renderer.domElement.toDataURL('image/png');
     scene.remove(model);
+    disposeModel(model);
   }
 
   renderer.dispose();

@@ -6,7 +6,7 @@ import { CHARACTER_KINDS } from '../sim/characters';
 
 /**
  * Dev-only turntable of the three characters (open /preview.html on the dev server).
- * ?view=front|side|back|far fixes the angle (default spins), &walk plays the walk cycle, &crouch squashes them.
+ * ?view=front|side|back|far|hero fixes the angle (default spins), &walk plays the walk cycle, &crouch squashes them.
  */
 const params = new URLSearchParams(location.search);
 const view = params.get('view') ?? 'turntable';
@@ -31,19 +31,20 @@ scene.add(ground);
 
 const far = view === 'far';
 const camera = new THREE.PerspectiveCamera(far ? 68 : 30, 1, 0.05, 300);
-// Characters face -Z, so the front view looks at them from -Z
+// Characters face -Z, so the front view looks at them from -Z. The hero view looks from +Z, where the sun is.
+const fromBehind = view === 'back' || view === 'hero';
 if (far) camera.position.set(0, 1.6, -20);
-else if (view === 'back') camera.position.set(0, 1.4, 7.5);
-else camera.position.set(0, 1.4, -7.5);
+else if (view === 'hero') camera.position.set(0.6, 1.5, 6.8);
+else camera.position.set(0, 1.4, fromBehind ? 7.5 : -7.5);
 camera.lookAt(0, 0.95, 0);
 
-const yawFor: Record<string, number> = { front: 0, back: 0, side: Math.PI / 2, far: 0.4 };
+const yawFor: Record<string, number> = { front: 0, back: 0, side: Math.PI / 2, far: 0.4, hero: Math.PI + 0.3 };
 
 const players = CHARACTER_KINDS.map((kind, i) => {
   const playerView = new PlayerView(NAMES[kind], COLORS[i], kind);
   scene.add(playerView.group);
-  // Seen from the front (-Z), +X is screen left, so this lists them left to right
-  const slot = new THREE.Vector3((1 - i) * SPACING, 0, 0);
+  // Lists them left to right on screen (seen from -Z, +X is screen left)
+  const slot = new THREE.Vector3((fromBehind ? i - 1 : 1 - i) * SPACING, 0, 0);
   const pose = { visible: true, position: new THREE.Vector3(), yaw: 0, crouching };
   return { playerView, slot, pose };
 });

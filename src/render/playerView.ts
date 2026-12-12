@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHARACTERS, type CharacterKind, createCharacterModel } from './characters';
+import { CHARACTERS, type CharacterKind, createCharacterModel, disposeModel } from './characters';
 import type { Swing } from './characters/parts';
 
 /** What the view needs from a player each frame; `RemotePlayer` provides it. */
@@ -58,6 +58,7 @@ export class PlayerView {
     if (kind === this.kind) return;
     this.kind = kind;
     this.body.remove(this.model);
+    disposeModel(this.model);
     this.buildModel();
   }
 
@@ -107,6 +108,7 @@ export class PlayerView {
 
     this.crouch = THREE.MathUtils.damp(this.crouch, pose.crouching ? CROUCH_SCALE : 1, 18, dt || 1);
     this.body.scale.y = this.crouch;
+    this.label.position.y = CHARACTERS[this.kind].height * this.crouch + LABEL_GAP;
 
     const model = this.model;
     // Two hops per cycle, one per footfall
@@ -127,6 +129,6 @@ export class PlayerView {
       const swing = object.userData.swing as Swing | undefined;
       if (swing) this.limbs.push({ pivot: object, swing });
     });
-    this.label.position.y = CHARACTERS[this.kind].height + LABEL_GAP;
+    this.label.position.y = CHARACTERS[this.kind].height * this.crouch + LABEL_GAP;
   }
 }

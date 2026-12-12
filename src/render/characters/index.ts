@@ -1,10 +1,12 @@
 import type * as THREE from 'three';
 import type { CharacterKind } from '../../sim/characters';
+import { mergeByMaterial } from './parts';
 import { createPenguin } from './penguin';
 import { createPolarBear } from './polarBear';
 import { createSnowman } from './snowman';
 
 export type { CharacterKind } from '../../sim/characters';
+export { disposeModel } from './parts';
 
 /** How a character moves when walking. Angles in radians, distances in meters. */
 export interface Gait {
@@ -43,5 +45,6 @@ const BUILDERS: Record<CharacterKind, (color: number) => THREE.Group> = {
 export function createCharacterModel(kind: CharacterKind, color: number): THREE.Group {
   const model = BUILDERS[kind](color);
   model.name = kind;
+  mergeByMaterial(model);
   return model;
 }

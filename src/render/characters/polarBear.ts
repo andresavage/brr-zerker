@@ -5,9 +5,8 @@ import { GEO, MAT, limb, pair, part, scarf } from './parts';
 export function createPolarBear(color: number): THREE.Group {
   const model = new THREE.Group();
 
-  // Barrel body with a lighter belly
+  // Barrel body
   part(model, GEO.sphere, MAT.fur, [0, 0.9, 0.02], [0.5, 0.56, 0.44]);
-  part(model, GEO.sphere, MAT.furLight, [0, 0.82, -0.12], [0.38, 0.42, 0.34]);
 
   // Head, muzzle, nose and eyes
   part(model, GEO.sphere, MAT.fur, [0, 1.57, -0.02], [0.3, 0.28, 0.29]);

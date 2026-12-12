@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 type Vec3 = [number, number, number];
 
@@ -96,4 +97,44 @@ export function scarf(parent: THREE.Object3D, color: number, y: number, radius: 
     [tube * 2.2, tailLength, tube * 0.6],
     [-0.12, 0, 0.18],
   );
+}
+
+/**
+ * Merges the meshes that share a material within each group (the body, each limb) into one mesh, so a character
+ * costs ~6-12 draw calls instead of ~20-25. The merged geometry belongs to this model: free it with `disposeModel`.
+ */
+export function mergeByMaterial(root: THREE.Object3D) {
+  const containers: THREE.Object3D[] = [];
+  root.traverse((object) => {
+    if (!(object instanceof THREE.Mesh)) containers.push(object);
+  });
+  for (const container of containers) {
+    const byMaterial = new Map<THREE.Material, THREE.Mesh[]>();
+    for (const child of container.children) {
+      if (!(child instanceof THREE.Mesh)) continue;
+      const list = byMaterial.get(child.material) ?? [];
+      list.push(child);
+      byMaterial.set(child.material, list);
+    }
+    for (const [material, meshes] of byMaterial) {
+      if (meshes.length < 2) continue;
+      const geometries = meshes.map((mesh) => {
+        mesh.updateMatrix();
+        return mesh.geometry.clone().applyMatrix4(mesh.matrix);
+      });
+      const merged = new THREE.Mesh(mergeGeometries(geometries), material);
+      for (const geometry of geometries) geometry.dispose();
+      merged.castShadow = true;
+      merged.userData.ownsGeometry = true;
+      container.remove(...meshes);
+      container.add(merged);
+    }
+  }
+}
+
+/** Frees the geometry `mergeByMaterial` created. Shared unit shapes and materials are kept. */
+export function disposeModel(root: THREE.Object3D) {
+  root.traverse((object) => {
+    if (object instanceof THREE.Mesh && object.userData.ownsGeometry) object.geometry.dispose();
+  });
 }
