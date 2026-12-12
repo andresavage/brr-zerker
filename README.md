@@ -1,8 +1,6 @@
-# Snowdown
+# Brr-zerker
 
 A browser snowball-fighting game built with [Three.js](https://threejs.org/).
-
-> Working title — name not final.
 
 ## Getting started
 
