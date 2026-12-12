@@ -9,7 +9,10 @@
      Brr-zerker deck · PVD Code & Coffee Winter Hackathon 2026
      Fixed 1920x1080 stage, scaled to fit any screen.
      Keys: → / space / PageDown next · ← / PageUp back · F fullscreen
-           N speaker notes · B blank screen · Home / End
+           N speaker notes · B blank screen · R reset talk clock · Home / End
+     Talk: 5:00 max. Each slide has data-plan="start-end"; the notes clock
+           starts on the first advance (on plan) and turns yellow when you
+           run past a slide's plan, red past 5:00.
      URL:  #5 jumps to slide 5 · ?notes opens notes · ?still freezes snow
      ========================================================== */
 
@@ -178,6 +181,10 @@
   /* ---------- 2 · idea ---------- */
   .s-idea .cols { display: grid; grid-template-columns: 1fr 620px; gap: 60px; }
   .s-idea .cols > div:last-child { padding-top: 96px; }
+  .movechips { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 44px; max-width: 1000px; }
+  .movechips .chip { font-size: 32px; padding: 10px 22px 8px; }
+  .idea-foot { margin-top: 40px; font-size: 30px; color: var(--frost); }
+  .idea-foot b { color: var(--snow); font-weight: 600; }
   .pillars { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px 40px; }
   .pillar { display: flex; gap: 22px; align-items: flex-start; }
   .pillar h4 { font-family: var(--din); font-weight: 700; font-size: 36px; color: var(--snow); margin: 4px 0 6px; }
@@ -310,9 +317,9 @@
   .shot-cap::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--ice); }
 
   /* ---------- 6 · tech stack ---------- */
-  .s-stack .cols { display: grid; grid-template-columns: 1fr 500px; gap: 40px; margin-top: 6px; }
+  .s-stack .cols { display: grid; grid-template-columns: 890px 1fr; gap: 34px; margin-top: 6px; }
   .layers { display: flex; flex-direction: column; gap: 14px; }
-  .layer { display: grid; grid-template-columns: 250px 1fr; gap: 24px; align-items: center; padding: 17px 28px; }
+  .layer { display: grid; grid-template-columns: 252px 1fr; gap: 18px; align-items: center; padding: 18px 26px; }
   .layer .lname { display: flex; align-items: center; gap: 16px; font-family: var(--din); font-weight: 700; font-size: 32px; letter-spacing: 0.1em; text-transform: uppercase; }
   .layer .lname .dot { width: 50px; height: 50px; font-size: 26px; }
   .layer .chips { margin-top: 0; }
@@ -328,7 +335,8 @@
 
   /* ---------- 7 · multiplayer ---------- */
   .s-net .cols { display: grid; grid-template-columns: 1010px 1fr; gap: 44px; margin-top: 2px; }
-  .net-diagram svg { width: 1010px; height: 650px; display: block; }
+  .net-diagram svg { width: 804px; height: 517px; display: block; margin-top: 20px; }
+  .net-cap { margin-top: 14px; font-size: 28px; color: var(--frost); }
   .net-side { display: flex; flex-direction: column; gap: 14px; }
   .net-card { padding: 16px 26px; }
   .net-card h5 { font-family: var(--din); font-weight: 700; font-size: 26px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice); margin-bottom: 10px; }
@@ -385,6 +393,10 @@
   #notes-panel .n-body b { color: var(--yellow); font-weight: 600; }
   #notes-panel .n-meta { font-family: var(--din); font-weight: 700; font-size: clamp(16px, 1.3vw, 22px); color: var(--frost); text-align: right; white-space: nowrap; line-height: 1.5; }
   #notes-panel .n-meta .clock { font-size: clamp(26px, 2.4vw, 40px); color: var(--snow); }
+  #notes-panel .n-meta .clock small { font-size: 0.55em; color: var(--frost); }
+  #notes-panel .n-meta .clock.late { color: var(--yellow); }
+  #notes-panel .n-meta .clock.over { color: var(--pvd-red); }
+  #notes-panel .n-meta .plan { color: var(--ice); }
   #notes-panel .n-meta .next { max-width: 22vw; white-space: normal; }
 
   #hint {
@@ -541,7 +553,7 @@
 <!-- ==========================================================
      1 · Title
      ========================================================== -->
-<section class="slide s-title" data-title="Title">
+<section class="slide s-title" data-plan="0:00-0:15" data-title="Title">
   <div class="lockup">
     <span class="prov">PROVIDENCE</span>
     <img src="assets/pvd-code-coffee-logo.svg" alt="Code &amp; Coffee">
@@ -598,9 +610,8 @@
 
   <aside class="notes">
     <ul>
-      <li><b>0:00–0:20.</b> Hi, I'm Luis. This is <b>Brr-zerker</b>, built with <b>Andre Savage</b>.</li>
-      <li>Split: I did movement, multiplayer and combat; Andre built the start screen, the Locker and all the character models.</li>
-      <li>One line: snowball fights with Quake / Unreal Tournament movement, in a browser tab.</li>
+      <li><b>0:00–0:15 (15 s).</b> Hi, I'm Luis; this is <b>Brr-zerker</b>, built with <b>Andre Savage</b>.</li>
+      <li>I did movement, multiplayer and combat; Andre did the start screen, the Locker and the characters.</li>
     </ul>
   </aside>
 </section>
@@ -608,48 +619,36 @@
 <!-- ==========================================================
      2 · The idea
      ========================================================== -->
-<section class="slide s-idea" data-title="The idea">
+<section class="slide s-idea" data-plan="0:15-0:40" data-title="The idea">
   <div class="cols">
     <div>
       <div class="kicker"><span class="dot" style="--c: var(--cyan)"><svg class="ico-s"><use href="#i-flake"/></svg></span>The idea</div>
       <h2 class="title">Quake movement.<br><span class="i">Snowball ammo.</span></h2>
-      <p class="lede">A fast, goofy arena game where <b>penguins, polar bears, snowmen and fur trappers</b> strafe-jump, dodge and slide around frozen arenas, pelting each other with snowballs.</p>
-
-      <div class="pillars">
-        <div class="pillar"><span class="dot" style="--c: var(--yellow)" data-dark>1</span>
-          <div><h4>Movement is the skill</h4><p>Strafe-jumps, dodges and wall dodges reward practice.</p></div></div>
-        <div class="pillar"><span class="dot" style="--c: var(--green)">2</span>
-          <div><h4>Instant fun</h4><p>Click a link, play in seconds. No install, no account.</p></div></div>
-        <div class="pillar"><span class="dot" style="--c: var(--blue)">3</span>
-          <div><h4>Runs everywhere</h4><p>Low-poly on purpose: laptop or phone.</p></div></div>
-        <div class="pillar"><span class="dot" style="--c: var(--red)">4</span>
-          <div><h4>Frozen, not fragged</h4><p>Nobody dies. You get <i>frozen</i> and pop back in 2&nbsp;s.</p></div></div>
+      <p class="lede">A fast, goofy arena game in a browser tab. <b>No install, no account.</b></p>
+      <div class="movechips">
+        <span class="chip">Strafe-jump</span><span class="chip">Bunny hop</span><span class="chip">Dodge</span><span class="chip">Wall dodge</span><span class="chip">Slide</span><span class="chip">Ice</span><span class="chip">Jump pads</span>
       </div>
+      <p class="idea-foot">Desktop: <b>WASD + mouse</b> · Phones: <b>touch controls</b></p>
     </div>
 
     <div>
       <div class="panel define">
         <div class="word">brr·zerk·er <small>noun</small></div>
-        <p><b>brr</b> (it's freezing) + <b>berserker</b> (a Norse warrior fighting in a frenzy). A snowball fight that got out of hand.</p>
+        <p><b>brr</b> + <b>berserker</b>. A snowball fight that got out of hand.</p>
       </div>
       <div class="panel winter-list">
         <h5>Winter in every layer</h5>
-        <div class="row"><span>Ammo</span><span>Snowballs, slush, icicles</span></div>
-        <div class="row"><span>Arenas</span><span>Igloo Yard, Frozen Lake, Ski Lodge</span></div>
-        <div class="row"><span>Pickups</span><span>Hot Cocoa, Scarf, Parka</span></div>
-        <div class="row"><span>Power-up</span><span><b style="color:var(--yellow);font-weight:600">Brr-zerk</b>: triple damage</span></div>
-        <div class="row"><span>KO</span><span>“Penguin froze Snowman”</span></div>
+        <div class="row"><span>Ammo</span><span>Snowballs</span></div>
+        <div class="row"><span>Arena</span><span>Igloo Yard: ice, snow geysers</span></div>
+        <div class="row"><span>KO</span><span>Frozen, not fragged</span></div>
       </div>
     </div>
   </div>
 
   <aside class="notes">
     <ul>
-      <li><b>0:20–0:50.</b> The name: <b>brr</b> + <b>berserker</b>.</li>
-      <li>Pitch: arena-shooter skill ceiling, snowball-fight silliness.</li>
-      <li><b>Winter theme</b> is not a skin: ammo, maps, pickups, power-ups, and the KO is a <i>freeze</i>. (Right column is the full vision; the next slides show what's built.)</li>
-      <li>Family-friendly on purpose: nobody gets killed.</li>
-      <li>Instant: it's a link. No install; an account is optional.</li>
+      <li><b>0:15–0:40 (25 s).</b> brr + berserker. Arena-shooter skill, snowball-fight silliness.</li>
+      <li>Quake / UT movement, all working today. Winter is the whole game: snowballs, an igloo arena, and you get <i>frozen</i>, not killed.</li>
     </ul>
   </aside>
 </section>
@@ -657,7 +656,7 @@
 <!-- ==========================================================
      3 · Meet the fighters
      ========================================================== -->
-<section class="slide s-fighters" data-title="Meet the fighters">
+<section class="slide s-fighters" data-plan="0:40-1:10" data-title="Meet the fighters">
   <div class="kicker"><span class="dot" style="--c: var(--green)"><svg class="ico-s"><use href="#i-flake"/></svg></span>Meet the fighters</div>
   <h2 class="title">Six fighters. <span class="i">Dress them up.</span></h2>
 
@@ -696,9 +695,9 @@
         <h3>Snowman</h3>
         <div class="role">Signature mechanic: <b style="color:var(--yellow);font-weight:600">Pack It On</b></div>
         <ul>
-          <li>Hits still hurt, but each one packs on snow: <b>+10 temp HP</b>, <b>+6% damage</b></li>
-          <li>Up to 5 stacks, gone after <b>4&nbsp;s</b> without a hit</li>
-          <li>Grows ~5%&nbsp;per stack: <b>bigger buff, bigger target</b></li>
+          <li>Each hit: <b>+10 temp HP</b>, <b>+6% damage</b></li>
+          <li>Up to 5 stacks, for <b>4&nbsp;s</b></li>
+          <li>He grows: <b>bigger buff, bigger target</b></li>
         </ul>
       </div>
     </article>
@@ -706,64 +705,8 @@
 
   <aside class="notes">
     <ul>
-      <li><b>0:50–1:40.</b> This is the <b>Locker</b>. <b>Andre built it</b>, and the start screen, and every model you see: low-poly, made from primitives in Three.js.</li>
-      <li>Six fighters: Penguin, Polar Bear, Snowman, and a fur-trapper crew (Flint, Pelt, Ridge are working names).</li>
-      <li>Every fighter has skins, plus shared hats and neck pieces, all in 3D. Yes, that's a <b>Viking helmet</b>: the berserker part of Brr-zerker.</li>
-      <li><b>Snowman is the twist:</b> hitting him makes him stronger for a few seconds. He visibly grows, so he's easier to hit, and focused fire still beats the buff.</li>
-      <li>Pack It On is being built right now. <b>If it's merged, show it in the demo</b>; if not, it's the next thing to land.</li>
-    </ul>
-  </aside>
-</section>
-
-<!-- ==========================================================
-     4 · How it plays
-     ========================================================== -->
-<section class="slide s-plays" data-title="How it plays">
-  <div class="kicker"><span class="dot" style="--c: var(--blue)"><svg class="ico-s"><use href="#i-flake"/></svg></span>How it plays</div>
-  <h2 class="title">Movement is the skill.</h2>
-  <p class="lede">The <b>Quake / Unreal Tournament</b> feel: fast, skill-based, and a high ceiling for movement nerds.</p>
-
-  <div class="moves">
-    <div class="panel move">
-      <div class="ico"><svg viewBox="0 0 64 64"><path d="M4 54 Q12 34 20 54 Q30 26 40 54 Q50 16 60 38"/><path d="M52 30 L60 38 L60 27"/></svg></div>
-      <div><span class="tag">QUAKE</span><h4>Strafe-jump &amp; bunny hop</h4><p>Turn in the air to gain speed. Hold jump to keep hopping.</p></div>
-    </div>
-    <div class="panel move">
-      <div class="ico"><svg viewBox="0 0 64 64"><path d="M22 32 H56"/><path d="M44 20 L57 32 L44 44"/><path d="M6 20 H22"/><path d="M4 32 H14"/><path d="M6 44 H22"/></svg></div>
-      <div><span class="tag ut">UNREAL TOURNAMENT</span><h4>Dodge</h4><p>Double-tap a direction for a 15&nbsp;m/s burst and a small hop.</p></div>
-    </div>
-    <div class="panel move">
-      <div class="ico"><svg viewBox="0 0 64 64"><path d="M10 6 V58"/><path d="M10 14 L4 20 M10 26 L4 32 M10 38 L4 44"/><path d="M42 56 Q16 46 16 30 Q18 14 54 10"/><path d="M44 4 L55 10 L46 19"/></svg></div>
-      <div><span class="tag ut">UNREAL TOURNAMENT</span><h4>Wall dodge</h4><p>Kick off a wall mid-air to change direction.</p></div>
-    </div>
-    <div class="panel move">
-      <div class="ico"><svg viewBox="0 0 64 64"><circle cx="40" cy="32" r="15"/><path d="M6 22 H20 M4 32 H18 M6 42 H20"/></svg></div>
-      <div><span class="tag">COMBAT</span><h4>Snowballs &amp; freezes</h4><p>20 damage a hit, with knockback. At 0 you freeze, then respawn.</p></div>
-    </div>
-    <div class="panel move">
-      <div class="ico"><svg viewBox="0 0 64 64"><path d="M6 46 H50"/><path d="M42 38 L52 46 L42 54"/><circle cx="14" cy="34" r="2.5"/><circle cx="24" cy="30" r="2.5"/><circle cx="8" cy="26" r="2.5"/><path d="M4 58 H60"/></svg></div>
-      <div><span class="tag alt">MODERN</span><h4>Slide</h4><p>Crouch at speed for a short, low, fast slide.</p></div>
-    </div>
-    <div class="panel move">
-      <div class="ico"><svg viewBox="0 0 64 64"><path d="M8 56 H56"/><path d="M14 48 H50"/><path d="M20 34 L32 22 L44 34"/><path d="M20 20 L32 8 L44 20"/></svg></div>
-      <div><span class="tag alt">MAPS</span><h4>Ice &amp; jump pads</h4><p>Ice patches kill friction. Snow geysers launch you up.</p></div>
-    </div>
-  </div>
-
-  <div class="spec-strip">
-    <span><b>Fixed 60 Hz</b> simulation</span>
-    <span>Gravity <b>25 m/s²</b>: snappy, not floaty</span>
-    <span>Desktop: <b>WASD + mouse</b></span>
-    <span>Phones: <b>on-screen controls</b></span>
-  </div>
-
-  <aside class="notes">
-    <ul>
-      <li><b>1:40–2:20.</b> If you've played Quake or UT, this should feel familiar within seconds. Everything on this slide works today.</li>
-      <li>Strafe-jumping: steering in the air adds speed. Skilled players get fast.</li>
-      <li>Dodges and wall dodges from UT; slides, ice and jump pads on the map.</li>
-      <li>Combat: 20 per snowball plus knockback; at 0 you freeze, respawn with spawn protection, and it lands in the freeze feed and scoreboard.</li>
-      <li>Fixed 60 Hz tick: the physics feels the same on every machine. Phones get on-screen stick and buttons.</li>
+      <li><b>0:40–1:10 (30 s).</b> <b>Andre built the Locker</b>, the start screen and every model: six fighters, skins, hats and necks, all low-poly 3D. Yes, a Viking helmet.</li>
+      <li>Snowman's signature mechanic: hitting him makes him stronger, but bigger. Being built now; <b>if it's merged, show it in the demo</b>.</li>
     </ul>
   </aside>
 </section>
@@ -771,7 +714,7 @@
 <!-- ==========================================================
      5 · Live demo
      ========================================================== -->
-<section class="slide s-demo" data-title="Live demo">
+<section class="slide s-demo" data-plan="1:10-3:10" data-title="Live demo">
   <div class="cols">
     <div>
       <div class="kicker"><span class="dot live-dot"><svg class="ico-s"><use href="#i-flake"/></svg></span>Live demo</div>
@@ -790,7 +733,7 @@
 
       <div class="qr-row">
         <div class="qr"><svg viewBox="0 0 41 41" shape-rendering="crispEdges" role="img" aria-label="QR code to play in the PVD room"><use href="#qr-play"/></svg></div>
-        <div class="qr-cap"><b>Scan to play</b>Join the PVD room from your phone.<br>Open source on GitHub, too.</div>
+        <div class="qr-cap"><b>Scan to play</b>Join the #pvd room<br>from your phone.</div>
       </div>
     </div>
 
@@ -868,13 +811,10 @@
 
   <aside class="notes">
     <ul>
-      <li><b>2:20–5:00.</b> Ask the room to <b>scan the QR</b> now: it drops everyone into the <b>#pvd</b> room. Phones get touch controls.</li>
-      <li>Switch to the game tab (press <b>B</b> to blank this screen if you need a moment).</li>
-      <li>Flow: <b>Play</b> → <b>Locker</b> (Andre's: pick a fighter, a skin, the Viking hat) → <b>Ready!</b></li>
-      <li>On the start screen, <b>Invite</b> copies the room link: the URL hash is the room, no server, no sign-up.</li>
-      <li>In game: run, strafe-jump, dodge, slide, jump pads, the ice patch. Freeze someone: 5 hits.</li>
-      <li>If the Snowman's Pack It On is merged, get hit as the Snowman and show him grow. If not, skip it.</li>
-      <li>If venue wifi dies: talk over the three screenshots on this slide.</li>
+      <li><b>1:10–3:10 (2 min).</b> First: "<b>scan the QR</b>", it drops everyone into the <b>#pvd</b> room.</li>
+      <li>Game tab (<b>B</b> blanks this screen): <b>Play</b> → <b>Locker</b> (fighter, skin, Viking hat) → <b>Ready!</b> Invite copies the room link.</li>
+      <li>Strafe-jump, dodge, slide, a jump pad, the ice. Freeze someone: 5 hits.</li>
+      <li>Pack It On merged? Get hit as the Snowman. Wifi down? Talk over these screenshots.</li>
     </ul>
   </aside>
 </section>
@@ -882,78 +822,34 @@
 <!-- ==========================================================
      6 · Tech stack
      ========================================================== -->
-<section class="slide s-stack" data-title="Tech stack">
+<section class="slide s-stack" data-plan="3:10-3:55" data-title="Tech + multiplayer">
   <div class="kicker"><span class="dot" style="--c: var(--purple)"><svg class="ico-s"><use href="#i-flake"/></svg></span>Tech stack</div>
-  <h2 class="title">What’s under the snow.</h2>
+  <h2 class="title">No game server. <span class="i">Just players.</span></h2>
 
   <div class="cols">
     <div class="layers">
       <div class="panel layer">
         <div class="lname"><span class="dot" style="--c: var(--cyan)"><svg class="ico-s"><use href="#i-eye"/></svg></span>Look</div>
-        <div>
-          <div class="chips"><span class="chip hl">Three.js</span><span class="chip">WebGL2</span><span class="chip">HTML/CSS HUD</span></div>
-          <p>Low-poly, flat shading, vertex colors. Frame rate beats fidelity.</p>
-        </div>
+        <div class="chips"><span class="chip hl">Three.js</span><span class="chip">WebGL2</span><span class="chip">Low-poly</span></div>
       </div>
       <div class="panel layer">
         <div class="lname"><span class="dot" style="--c: var(--green)"><svg class="ico-s"><use href="#i-hop"/></svg></span>Feel</div>
-        <div>
-          <div class="chips"><span class="chip hl">Own Quake-style movement</span><span class="chip hl">Rapier (WASM)</span></div>
-          <p>Fixed 60 Hz tick. Rapier only handles collision.</p>
-        </div>
+        <div class="chips"><span class="chip hl">Own Quake movement</span><span class="chip">Rapier</span><span class="chip">60 Hz</span></div>
       </div>
       <div class="panel layer">
         <div class="lname"><span class="dot" style="--c: var(--orange)"><svg class="ico-s"><use href="#i-mesh"/></svg></span>Netcode</div>
-        <div>
-          <div class="chips"><span class="chip hl">WebRTC</span><span class="chip">Trystero</span><span class="chip">TURN (optional)</span></div>
-          <p>Peer-to-peer data channels. A TURN relay plugs in by config.</p>
-        </div>
+        <div class="chips"><span class="chip hl">WebRTC</span><span class="chip">Trystero</span><span class="chip">TURN (optional)</span></div>
       </div>
       <div class="panel layer">
         <div class="lname"><span class="dot" style="--c: var(--blue)"><svg class="ico-s"><use href="#i-user"/></svg></span>Accounts</div>
-        <div>
-          <div class="chips"><span class="chip hl">Auth0 (optional)</span><span class="chip">Hono</span><span class="chip">node:sqlite</span></div>
-          <p>Quick play by default. Login saves coins; ready to switch on.</p>
-        </div>
+        <div class="chips"><span class="chip hl">Auth0 (optional)</span><span class="chip">Hono</span><span class="chip">node:sqlite</span></div>
       </div>
       <div class="panel layer">
         <div class="lname"><span class="dot" style="--c: var(--steel)"><svg class="ico-s"><use href="#i-cube"/></svg></span>Build</div>
-        <div>
-          <div class="chips"><span class="chip hl">TypeScript</span><span class="chip">Vite</span><span class="chip">Vitest</span><span class="chip">GitHub Pages</span></div>
-          <p>Simulation has no DOM, so the movement math is unit-tested.</p>
-        </div>
+        <div class="chips"><span class="chip hl">TypeScript</span><span class="chip">Vite</span><span class="chip">Vitest</span><span class="chip">Pages</span></div>
       </div>
     </div>
 
-    <div class="panel budget">
-      <h5>Performance targets</h5>
-      <div class="stat"><div class="num">60 fps</div><div class="lbl">on integrated laptop graphics at 1080p</div></div>
-      <div class="stat"><div class="num">&lt; 5 MB</div><div class="lbl">first load</div></div>
-      <div class="stat"><div class="num">&lt; 150</div><div class="lbl">draw calls per frame</div></div>
-      <div class="stat"><div class="num">0</div><div class="lbl">game servers to pay for</div></div>
-    </div>
-  </div>
-
-  <aside class="notes">
-    <ul>
-      <li><b>5:00–5:50.</b> Three.js renders; low-poly so it runs on phones. Andre's characters are built from primitives, so no model files to download.</li>
-      <li>Movement is our own code (Quake-style accelerate, friction, air strafing). <b>Rapier only does collision</b>, via its kinematic character controller.</li>
-      <li>Fixed 60 Hz simulation, rendering interpolated, so physics is identical at any frame rate.</li>
-      <li>Netcode: WebRTC through Trystero. A TURN relay plugs in by config; none is deployed yet.</li>
-      <li>Accounts: quick play by default. Optional Auth0 login plus a small Hono + <code>node:sqlite</code> API that saves coins. It's built and tested, <b>ready to switch on</b>; it's off on the live site until the Auth0 tenant is set up.</li>
-      <li>TypeScript + Vite + Vitest; deployed to GitHub Pages, slides included.</li>
-    </ul>
-  </aside>
-</section>
-
-<!-- ==========================================================
-     7 · How multiplayer works
-     ========================================================== -->
-<section class="slide s-net" data-title="How multiplayer works">
-  <div class="kicker"><span class="dot" style="--c: var(--orange)"><svg class="ico-s"><use href="#i-flake"/></svg></span>How multiplayer works</div>
-  <h2 class="title">No game server. <span class="i">Just players.</span></h2>
-
-  <div class="cols">
     <div class="net-diagram">
       <svg viewBox="0 0 1010 650" aria-label="Diagram: three players connected directly to each other, a fourth player behind a strict NAT connected through a TURN relay">
         <!-- direct peer-to-peer mesh -->
@@ -1022,33 +918,15 @@
           <text x="394" y="640">Relayed (fallback only)</text>
         </g>
       </svg>
-    </div>
-
-    <div class="net-side">
-      <div class="panel net-card">
-        <h5>Two channels per peer</h5>
-        <div class="line"><span>Fast</span><span class="muted">Positions ~30×/s. A lost packet is skipped, never waited for.</span></div>
-        <div class="line"><span>Reliable</span><span class="muted">Throws, hits, freezes, and who’s playing which fighter.</span></div>
-      </div>
-      <div class="panel net-card">
-        <h5>Who decides what</h5>
-        <div class="line"><span>You</span><span class="muted">Your own movement. Instant response.</span></div>
-        <div class="line"><span>Thrower</span><span class="muted">Hits. What you see is what you hit.</span></div>
-        <div class="line"><span>Everyone</span><span class="muted">Scoreboard and freeze feed, built from shared events.</span></div>
-      </div>
-      <div class="panel net-card">
-        <div class="line"><span>Joining</span><span class="muted">Share a room link. Trystero finds peers via public Nostr relays.</span></div>
-      </div>
+      <p class="net-cap">Browsers connect directly. A TURN relay plugs in by config.</p>
     </div>
   </div>
 
   <aside class="notes">
     <ul>
-      <li><b>5:50–6:40.</b> No game server: browsers connect straight to each other (full mesh, fine up to ~8 players).</li>
-      <li>Trystero handles finding peers and setting up WebRTC.</li>
-      <li>Two channels: fast and lossy for positions, reliable for events like hits and freezes.</li>
-      <li>Trust model for party games with friends: you own your movement, the thrower decides hits. A host for timers and bots comes with match flow.</li>
-      <li>Some networks block direct connections. Those players can go through a <b>TURN relay</b>, plugged in by config (not deployed yet).</li>
+      <li><b>3:10–3:55 (45 s).</b> Three.js, low-poly. Movement is our own Quake-style code; Rapier only does collision, at a fixed 60 Hz.</li>
+      <li>No game server: WebRTC peer-to-peer via Trystero; the URL hash is the room. TURN relay is optional config, not deployed.</li>
+      <li>Accounts: quick play by default; Auth0 + a Hono / <code>node:sqlite</code> coins API is built and <b>ready to switch on</b>, off live for now.</li>
     </ul>
   </aside>
 </section>
@@ -1056,7 +934,7 @@
 <!-- ==========================================================
      8 · What's next
      ========================================================== -->
-<section class="slide s-next" data-title="What's next">
+<section class="slide s-next" data-plan="3:55-4:30" data-title="What's next">
   <div class="kicker"><span class="dot" style="--c: var(--lime)"><svg class="ico-s"><use href="#i-flake"/></svg></span>What’s next</div>
   <h2 class="title">Next stops.</h2>
 
@@ -1066,13 +944,13 @@
       <line x1="40" y1="240" x2="1688" y2="240" stroke="#ffffff" stroke-width="4" stroke-dasharray="2 18" stroke-linecap="round" opacity="0.6"/>
     </svg>
     <!-- stations are positioned by JS-free inline styles: left = station x -->
-    <div class="stop up here" style="left: 110px"><h4>Hackathon build</h4><p>You are here: everything in the box below</p></div>
-    <div class="stop down" style="left: 360px"><h4>Bots &amp; match flow</h4><p>Bots, pickups, timer, rounds</p></div>
-    <div class="stop up" style="left: 610px"><h4>Fighter abilities</h4><p>Pack It On first, then Belly Slide, Ground Slam, trapper kits</p></div>
-    <div class="stop down" style="left: 860px"><h4>The arsenal</h4><p>Slushgun, Flurry, Icicle Lance, Avalanche Launcher, Snow Bomb</p></div>
-    <div class="stop up" style="left: 1110px"><h4>TURN relay</h4><p>So strict office and school networks can join</p></div>
-    <div class="stop down" style="left: 1360px"><h4><svg class="helmet-ico" viewBox="46 0 108 46" aria-hidden="true"><use href="#c-helmet" width="200" height="240"/></svg>Cosmetics shop</h4><p>Spend saved coins on skins, hats, golden snowballs</p></div>
-    <div class="stop up" style="left: 1610px"><h4>Maps &amp; modes</h4><p>Frozen Lake, Ski Lodge, Capture the Carrot</p></div>
+    <div class="stop up here" style="left: 110px"><h4>Hackathon build</h4><p>You are here ↓</p></div>
+    <div class="stop down" style="left: 360px"><h4>Bots &amp; match flow</h4><p>Bots, pickups, rounds</p></div>
+    <div class="stop up" style="left: 610px"><h4>Fighter abilities</h4><p>Pack It On first</p></div>
+    <div class="stop down" style="left: 860px"><h4>The arsenal</h4><p>Icicle Lance, Snow Bomb…</p></div>
+    <div class="stop up" style="left: 1110px"><h4>TURN relay</h4><p>Every network can join</p></div>
+    <div class="stop down" style="left: 1360px"><h4><svg class="helmet-ico" viewBox="46 0 108 46" aria-hidden="true"><use href="#c-helmet" width="200" height="240"/></svg>Cosmetics shop</h4><p>Spend your coins</p></div>
+    <div class="stop up" style="left: 1610px"><h4>Maps &amp; modes</h4><p>Capture the Carrot</p></div>
 
     <svg class="track" viewBox="0 0 1728 480" aria-hidden="true">
       <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="30" text-anchor="middle">
@@ -1092,18 +970,15 @@
   <div class="panel built">
     <h5>★ Built and playable today</h5>
     <div class="chips">
-      <span class="chip">Quake / UT movement</span><span class="chip">Online rooms over WebRTC</span><span class="chip">Invite link + QR</span><span class="chip">Snowball combat &amp; freezes</span><span class="chip">Touch controls</span>
-      <span class="chip">Start screen</span><span class="chip">Six-fighter Locker</span><span class="chip">Skins, hats &amp; necks</span><span class="chip">Optional login, ready to switch on</span><span class="chip">GitHub Pages deploy</span>
+      <span class="chip">Quake / UT movement</span><span class="chip">Online rooms</span><span class="chip">Combat &amp; freezes</span><span class="chip">Touch controls</span>
+      <span class="chip">Start screen + Invite</span><span class="chip">Six-fighter Locker</span><span class="chip">Skins, hats &amp; necks</span><span class="chip">Optional login (ready)</span>
     </div>
   </div>
 
   <aside class="notes">
     <ul>
-      <li><b>6:40–7:20.</b> Quick ride down the line; don't read every stop.</li>
-      <li>Built today (the box): movement, online rooms, combat and freezes, touch controls, plus Andre's start screen and six-fighter Locker with cosmetics. Login is built but not switched on yet.</li>
-      <li>Next up: bots and match flow, then fighter abilities (the Snowman first) and the weapons.</li>
-      <li>Then a TURN relay so locked-down networks can play, and a shop to spend the coins.</li>
-      <li>Also on the line: charged throws, a Brr-zerk power-up (triple damage), a UT-style announcer: “First Frost!”, and Capture the Carrot (steal the snowman's nose).</li>
+      <li><b>3:55–4:30 (35 s).</b> The box is today: movement, online rooms, combat, touch, plus Andre's start screen and Locker. Login is built, not switched on.</li>
+      <li>Next: bots and match flow, abilities (Snowman first), weapons, a TURN relay, a coin shop, new maps.</li>
     </ul>
   </aside>
 </section>
@@ -1111,7 +986,7 @@
 <!-- ==========================================================
      9 · Thanks / links
      ========================================================== -->
-<section class="slide s-thanks" data-title="Thanks">
+<section class="slide s-thanks" data-plan="4:30-4:45" data-title="Thanks">
   <div class="kicker"><span class="dot" style="--c: var(--yellow)" data-dark><svg class="ico-s"><use href="#i-flake"/></svg></span>Thanks for watching</div>
   <div class="big">Stay <span class="i">frosty.</span></div>
   <p class="thx">Thank you, <b>PVD Code &amp; Coffee</b>!</p>
@@ -1138,9 +1013,8 @@
   </svg>
   <aside class="notes">
     <ul>
-      <li><b>7:20–7:40.</b> Thanks to the organizers and everyone here, and to <b>Andre</b> for the start screen, the Locker and the fighters.</li>
-      <li>Scan the QR for the repo; the play link is on screen. Pull requests welcome.</li>
-      <li>Happy to take questions, or a snowball. (Q&amp;A fills the rest of the 10 minutes.)</li>
+      <li><b>4:30–4:45 (15 s).</b> Thanks, PVD Code &amp; Coffee, and thanks <b>Andre</b>. QR is the repo; PRs welcome. Questions?</li>
+      <li>15 s spare to stay under <b>5:00</b>.</li>
     </ul>
   </aside>
 </section>
@@ -1149,9 +1023,9 @@
 
 <div id="notes-panel" aria-live="polite">
   <div class="n-body"></div>
-  <div class="n-meta"><div class="clock">00:00</div><div class="pos"></div><div class="next"></div></div>
+  <div class="n-meta"><div class="clock">0:00</div><div class="plan"></div><div class="pos"></div><div class="next"></div></div>
 </div>
-<div id="hint">← → or space · F fullscreen · N notes · B blank</div>
+<div id="hint">← → or space · F fullscreen · N notes · B blank · R reset clock</div>
 <div id="blank"></div>
 
 <script>
@@ -1232,26 +1106,44 @@ const REPO_URL = "https://github.com/lmartins18/brr-zerker";
   const nPos = notesPanel.querySelector(".pos");
   const nNext = notesPanel.querySelector(".next");
   const nClock = notesPanel.querySelector(".clock");
+  const nPlan = notesPanel.querySelector(".plan");
+  const TALK_SECONDS = 300; /* 5:00 hard limit */
   let startedAt = null;
+
+  const toSec = (t) => { const m = /^(\d+):(\d{2})$/.exec(t || ""); return m ? (+m[1]) * 60 + (+m[2]) : null; };
+  const fmt = (sec) => Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+  function planOf(i) {
+    const parts = (slides[i].dataset.plan || "").split("-");
+    return { start: toSec(parts[0]), end: toSec(parts[1]) };
+  }
 
   function renderNotes() {
     const n = slides[current].querySelector(".notes");
     nBody.innerHTML = n ? n.innerHTML : "<p>(no notes)</p>";
+    const pl = planOf(current);
+    nPlan.textContent = pl.start !== null ? "Plan " + fmt(pl.start) + "–" + fmt(pl.end) : "";
     nPos.textContent = "Slide " + (current + 1) + " / " + total + " · " + (slides[current].dataset.title || "");
     const nx = slides[current + 1];
     nNext.textContent = nx ? "Next: " + (nx.dataset.title || "") : "Last slide";
   }
   function tick() {
-    if (!startedAt) { nClock.textContent = "00:00"; return; }
-    const s = Math.floor((Date.now() - startedAt) / 1000);
-    nClock.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+    const s = startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0;
+    nClock.innerHTML = fmt(s) + " <small>/ " + fmt(TALK_SECONDS) + "</small>";
+    const pl = planOf(current);
+    nClock.classList.toggle("over", s > TALK_SECONDS);
+    nClock.classList.toggle("late", s <= TALK_SECONDS && pl.end !== null && s > pl.end);
+  }
+  /* Start (or restart) the clock as if we were exactly on plan at the start of slide i */
+  function syncClock(i) {
+    const st = planOf(i).start;
+    startedAt = Date.now() - (st || 0) * 1000;
   }
   setInterval(tick, 1000);
 
   /* ---------- navigation ---------- */
   function show(n) {
     n = Math.max(0, Math.min(total - 1, n));
-    if (n !== current && startedAt === null) startedAt = Date.now();
+    if (n !== current && startedAt === null) syncClock(n); /* first advance: assume the title took its planned time */
     slides[current].classList.remove("active");
     slides[n].classList.add("active");
     slides.forEach((s, i) => s.setAttribute("aria-hidden", i === n ? "false" : "true"));
@@ -1318,6 +1210,8 @@ const REPO_URL = "https://github.com/lmartins18/brr-zerker";
       e.preventDefault(); toggleFullscreen();
     } else if (k === "n" || k === "N") {
       e.preventDefault(); document.body.classList.toggle("show-notes");
+    } else if (k === "r" || k === "R") {
+      e.preventDefault(); syncClock(current); tick();
     } else if (k === "b" || k === "B" || k === ".") {
       e.preventDefault(); document.body.classList.toggle("blank");
     }
