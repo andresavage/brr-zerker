@@ -133,6 +133,10 @@ Players choose a character before each match (and can switch between lives). Dif
   - Stacks last **4 s**, and each new hit refreshes the timer. When it expires, all stacks drop at once.
   - The Snowman **visibly grows ~5% per stack**, so a buffed Snowman is a bigger target (counterplay).
   - Damage is applied before the bonus, so focused fire still beats it.
+  - As built: temporary health can take the Snowman up to max + 50. When the stacks expire, health is clamped back to max (health below max is kept). The hit that freezes him adds no stack, and frozen or spawn-protected hits add none. The damage bonus applies to snowballs he throws (20 → 26 at 5 stacks). The growth is visual only; the hitbox stays the same size for now.
+  - Network: the thrower sends `damage` with each hit, and the victim clamps it to 5–60 (20 when an older client leaves it out). Stack count rides in bits 2–4 of the state packet's flags.
+
+Per-character **health** and **speed** (ground run speed, not air strafing) come from `src/content/characters.ts` and apply when Ready is pressed.
 
 ---
 

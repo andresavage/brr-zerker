@@ -224,11 +224,12 @@ canvas {
   transition: width 0.15s ease-out;
 }
 
+/* Right of the health bar: the coin counter (account.css) sits above it */
 #pack {
   position: absolute;
-  left: 16px;
-  bottom: 44px;
-  width: 180px;
+  left: 208px;
+  bottom: 22px;
+  width: 130px;
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -237,7 +238,7 @@ canvas {
   letter-spacing: 0.02em;
   color: #0b6fa8;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
-  transform-origin: left bottom;
+  transform-origin: left center;
 }
 
 #pack[hidden] {
