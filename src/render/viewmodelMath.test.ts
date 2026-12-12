@@ -4,6 +4,8 @@ import {
   angleDelta,
   isThrown,
   MAX_SWAY,
+  MELEE_TIME, // [melee]
+  meleePose, // [melee]
   RECOIL,
   recoilCurve,
   swayTarget,
@@ -84,5 +86,19 @@ describe('walk bob and look sway', () => {
     expect(angleDelta(Math.PI - 0.1, -Math.PI + 0.1)).toBeCloseTo(0.2);
     expect(angleDelta(-Math.PI + 0.1, Math.PI - 0.1)).toBeCloseTo(-0.2);
     expect(angleDelta(0.5, 0.7)).toBeCloseTo(0.2);
+  });
+});
+
+// [melee]
+describe('mitten smack pose', () => {
+  it('jabs out fast, holds, then comes back; the weapon dips meanwhile', () => {
+    expect(meleePose(0)).toEqual({ jab: 0, dip: 0 });
+    expect(meleePose(0.07).jab).toBeCloseTo(1);
+    expect(meleePose(0.1)).toEqual({ jab: 1, dip: 1 });
+    expect(meleePose(0.25).jab).toBeLessThan(1);
+    expect(meleePose(0.25).jab).toBeGreaterThan(0);
+    expect(meleePose(MELEE_TIME)).toEqual({ jab: 0, dip: 0 });
+    expect(meleePose(-1)).toEqual({ jab: 0, dip: 0 });
+    expect(meleePose(NaN)).toEqual({ jab: 0, dip: 0 });
   });
 });

@@ -15,6 +15,8 @@ export interface PlayerState {
   bellySliding: boolean;
   /** [abilityanim] Bear Ground Slam: diving or just landed (bit 11); false from older clients. */
   slamming: boolean;
+  /** [melee] Mitten Smack swing (bit 12), set for ~0.25 s after a smack; false from older clients. */
+  meleeing: boolean;
   crouching: boolean;
   frozen: boolean;
   health: number;
@@ -93,6 +95,20 @@ export function abilityFlags(flags: number) {
   return { bellySliding: (flags & BELLY_SLIDING) !== 0, slamming: (flags & SLAMMING) !== 0 };
 }
 
+// [melee] Mitten Smack swing. Bits 0-11 are taken (crouch, frozen, stacks, invisible, brrzerk, weapon, slide, slam)
+const MELEE = 1 << 12;
+
+/** [melee] Sets the Mitten Smack bit on an encoded state packet (whatever else encodeState packs). */
+export function withMeleeFlag(state: Float32Array<ArrayBuffer>, meleeing: boolean) {
+  state[9] = state[9] | (meleeing ? MELEE : 0);
+  return state;
+}
+
+/** [melee] Reads the Mitten Smack bit from the flags float; older clients never set it. */
+export function meleeFlag(flags: number) {
+  return (flags & MELEE) !== 0;
+}
+
 /** [viewmodel] Held weapon: its WEAPON_ORDER index in bits 7-9. Bits 10-11 belong to ability animations. */
 const WEAPON_SHIFT = 7;
 const WEAPON_MASK = 0b111;
@@ -151,6 +167,7 @@ export function decodeState(data: unknown): PlayerState | null {
     yaw: floats[7],
     pitch: floats[8],
     ...abilityFlags(floats[9]), // [abilityanim]
+    meleeing: meleeFlag(floats[9]), // [melee]
     crouching: (floats[9] & CROUCHING) !== 0,
     frozen: (floats[9] & FROZEN) !== 0,
     health: floats[10],

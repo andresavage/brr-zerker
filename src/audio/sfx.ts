@@ -191,6 +191,26 @@ export class Sfx {
     this.noiseBurst(v, 'bandpass', 2400, 600, 1.4, t, 0.32, 0.5, 0.02);
   }
 
+  /** [melee] Mitten Smack swing: a short, sharp whoosh of a mitten cutting the air. */
+  meleeSwing(at?: Point) {
+    const v = this.voice(at, 0.55);
+    if (!v) return;
+    const t = this.now();
+    this.noiseBurst(v, 'bandpass', 500, 2600, 1.6, t, 0.14, 0.6, 0.015);
+    this.noiseBurst(v, 'highpass', 2500, 5000, 0.8, t + 0.02, 0.08, 0.18, 0.01);
+  }
+
+  /** [melee] Mitten Smack landed: a meaty, packed-snow thud. */
+  meleeThud(at?: Point) {
+    const v = this.voice(at, 0.9, true);
+    if (!v) return;
+    const t = this.now();
+    this.tone(v, 'sine', 150, 48, t, 0.2, 1, 0.003);
+    this.tone(v, 'triangle', 95, 60, t, 0.12, 0.35, 0.003);
+    this.noiseBurst(v, 'lowpass', 1800, 220, 0.9, t, 0.16, 0.9, 0.003);
+    this.noiseBurst(v, 'bandpass', 3200, 1500, 1.5, t + 0.01, 0.07, 0.35);
+  }
+
   /** Our snowball hit someone: the most important feedback, so it's bright, short and never dropped. */
   hitConfirm() {
     const v = this.voice(undefined, 0.5, true);

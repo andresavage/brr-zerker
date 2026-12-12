@@ -11,6 +11,8 @@ import { buildWeaponModel } from './pickupModels';
 import {
   angleDelta,
   isThrown,
+  MELEE_TIME, // [melee]
+  meleePose, // [melee]
   RECOIL,
   recoilCurve,
   swayTarget,
@@ -58,6 +60,11 @@ export class Viewmodel {
   private readonly holder = new THREE.Group();
   private readonly hand = new THREE.Group();
   private readonly models = new Map<WeaponId, THREE.Group>();
+  /** [melee] The free (left) mitten that jabs for a Mitten Smack, in camera space; hidden between smacks. */
+  private readonly fist = new THREE.Group();
+  private readonly fistRest = new THREE.Vector3();
+  private readonly fistOut = new THREE.Vector3();
+  private meleeT = 99;
   // Own materials (not the shared `mat` cache): their colours change with the player's look
   private readonly sleeve = new THREE.MeshStandardMaterial({ color: '#3b6fa0', roughness: 0.85 });
   private readonly mitten = new THREE.MeshStandardMaterial({ color: '#c0392b', roughness: 0.9, flatShading: true });
@@ -85,6 +92,7 @@ export class Viewmodel {
     this.anchor.add(this.holder);
     this.holder.add(this.hand);
     this.buildHand();
+    this.buildFist(); // [melee]
     this.show('snowball');
   }
 
@@ -100,6 +108,16 @@ export class Viewmodel {
     this.fired = weapon;
     this.fireT = 0;
     if (isThrown(weapon)) this.throwT = 0;
+  }
+
+  /** [melee] A Mitten Smack went off (called from the fixed-rate loop). */
+  melee() {
+    this.meleeT = 0;
+  }
+
+  /** [melee] True while the fist is out far enough to land (for the snow puff timing). */
+  get meleeActive() {
+    return this.meleeT < MELEE_TIME;
   }
 
   update(dt: number, f: ViewmodelFrame, aspect: number, small: boolean) {
@@ -146,17 +164,29 @@ export class Viewmodel {
     const model = this.models.get(this.shown);
     if (model) model.visible = th.ball;
 
+    // [melee] Mitten Smack: the weapon dips down and aside while the free mitten jabs at the crosshair
+    this.meleeT += dt;
+    const m = meleePose(this.meleeT);
+
     const h = this.holder;
     h.position.set(
-      bob.x + this.sway.x + (Math.random() - 0.5) * jitter - th.reach * 0.05,
-      bob.y + this.sway.y + (Math.random() - 0.5) * jitter - sw.lower * 0.32 + th.lift * 0.09,
+      bob.x + this.sway.x + (Math.random() - 0.5) * jitter - th.reach * 0.05 + m.dip * 0.12,
+      bob.y + this.sway.y + (Math.random() - 0.5) * jitter - sw.lower * 0.32 + th.lift * 0.09 - m.dip * 0.24,
       profile.kick * r * (thrown ? 0 : 1) - th.reach * 0.2,
     );
     h.rotation.set(
-      profile.rise * r * (thrown ? 0 : 1) - sw.lower * 0.7 + th.lift * 0.5 - th.reach * 0.25,
+      profile.rise * r * (thrown ? 0 : 1) - sw.lower * 0.7 + th.lift * 0.5 - th.reach * 0.25 - m.dip * 0.45,
       this.sway.x * 2,
-      -sw.lower * 0.3 + th.reach * 0.35,
+      -sw.lower * 0.3 + th.reach * 0.35 - m.dip * 0.55,
     );
+    this.fist.visible = m.jab > 0.001;
+    if (this.fist.visible) {
+      this.fist.position.lerpVectors(this.fistRest, this.fistOut, m.jab);
+      this.fist.position.x += bob.x + this.sway.x;
+      this.fist.position.y += bob.y + this.sway.y;
+      // Knuckles lead, with a little twist into the punch
+      this.fist.rotation.set(0.15 - m.jab * 0.1, -0.35 + m.jab * 0.25, -0.5 * m.jab);
+    }
   }
 
   /** Draw over the world: call after rendering the main scene. */
@@ -185,6 +215,12 @@ export class Viewmodel {
     this.anchor.scale.setScalar(scale);
     // Muzzle angled a touch in towards the crosshair
     this.anchor.rotation.set(0.04, 0.1, 0);
+    // [melee] The fist waits below the bottom-left of the view and jabs to just under the crosshair
+    const fistDepth = 0.42;
+    const fh = fistDepth * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
+    this.fistRest.set(-Math.min(fh * aspect * 0.55, 0.3), -fh * 1.5, -fistDepth + 0.08);
+    this.fistOut.set(-0.03, -fh * 0.22, -fistDepth);
+    this.fist.scale.setScalar(small ? 0.62 : 0.8);
   }
 
   private show(id: WeaponId) {
@@ -203,6 +239,42 @@ export class Viewmodel {
     }
     model.visible = true;
     this.shown = id;
+  }
+
+  /** [melee] The free mitten for a Mitten Smack: packed with snow on the knuckles, sleeve trailing off bottom left. */
+  private buildFist() {
+    const fist = this.fist;
+    const mitten = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), this.mitten);
+    mitten.scale.set(1, 0.85, 1.2);
+    fist.add(mitten);
+    const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 6), this.mitten);
+    thumb.position.set(0.06, 0.03, -0.01);
+    fist.add(thumb);
+    // Snow packed onto the knuckles
+    const snow = mat('#f4f9ff', { flat: true });
+    for (const [x, y, z, r] of [
+      [0, 0.02, -0.085, 0.04],
+      [-0.035, -0.005, -0.075, 0.03],
+      [0.035, 0.0, -0.078, 0.032],
+      [0.01, 0.05, -0.06, 0.026],
+    ] as const) {
+      const clump = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), snow);
+      clump.position.set(x, y, z);
+      fist.add(clump);
+    }
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.06, 12), mat('#f2e6d0', { flat: true }));
+    cuff.position.set(-0.01, -0.01, 0.09);
+    cuff.rotation.set(Math.PI / 2 - 0.15, 0, 0);
+    fist.add(cuff);
+    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.6, 12), this.sleeve);
+    sleeve.position.set(-0.02, -0.05, 0.39);
+    sleeve.rotation.set(Math.PI / 2 - 0.15, 0, 0);
+    fist.add(sleeve);
+    fist.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.frustumCulled = false;
+    });
+    fist.visible = false;
+    this.scene.add(fist);
   }
 
   /** A mitten gripping the weapon from below, with a sleeve running off the bottom right of the screen. */

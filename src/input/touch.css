@@ -215,6 +215,16 @@
   font-size: 11px;
 }
 
+/* [melee] Mitten Smack: under Fire, in the gap between Jump and Crouch (clear of all three) */
+.touch-melee {
+  right: calc(var(--safe-right) + 128px);
+  bottom: calc(var(--safe-bottom) + 12px);
+  width: 62px;
+  height: 62px;
+  background: rgba(110, 180, 240, 0.42);
+  font-size: 11px;
+}
+
 .touch-pause {
   top: calc(var(--safe-top) + 8px);
   left: 50%;

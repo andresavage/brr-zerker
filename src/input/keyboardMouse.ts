@@ -23,6 +23,8 @@ export class KeyboardMouse implements InputDevice {
   private pendingDodge: { x: number; z: number } | null = null;
   private pendingFire = false;
   private pendingAbility = false;
+  /** [melee] Mitten Smack: Q or the middle mouse button. */
+  private pendingMelee = false;
   private fireHeld = false;
   private pendingWeapon: number | 'next' | 'prev' | undefined;
 
@@ -43,6 +45,11 @@ export class KeyboardMouse implements InputDevice {
     });
     document.addEventListener('mousedown', (e) => {
       if (this.locked && e.button === 0) this.pendingFire = this.fireHeld = true;
+      // [melee] middle click smacks too
+      if (this.locked && e.button === 1) {
+        e.preventDefault();
+        this.pendingMelee = true;
+      }
     });
     document.addEventListener('mouseup', (e) => {
       if (e.button === 0) this.fireHeld = false;
@@ -75,12 +82,14 @@ export class KeyboardMouse implements InputDevice {
       fireHeld: this.fireHeld,
       weapon: this.pendingWeapon,
       ability: this.pendingAbility,
+      melee: this.pendingMelee, // [melee]
       yaw: this.yaw,
       pitch: this.pitch,
     };
     this.pendingDodge = null;
     this.pendingFire = false;
     this.pendingAbility = false;
+    this.pendingMelee = false;
     this.pendingWeapon = undefined;
     return frame;
   }
@@ -118,10 +127,11 @@ export class KeyboardMouse implements InputDevice {
       }
     }
     if (e.code === 'KeyE') this.pendingAbility = true;
-    // Number keys 1–6 pick a weapon slot; Q swaps to the previous one
+    if (e.code === 'KeyQ') this.pendingMelee = true; // [melee] Mitten Smack
+    // Number keys 1–6 pick a weapon slot; X swaps to the previous one
     const digit = /^Digit([1-6])$/.exec(e.code);
     if (digit) this.pendingWeapon = Number(digit[1]) - 1;
-    if (e.code === 'KeyQ') this.pendingWeapon = 'prev';
+    if (e.code === 'KeyX') this.pendingWeapon = 'prev';
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       const move = this.moveAxes();
       this.pendingDodge = move.x || move.z ? move : { x: 0, z: 1 };

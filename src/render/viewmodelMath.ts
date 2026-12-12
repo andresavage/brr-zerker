@@ -97,3 +97,20 @@ export function angleDelta(from: number, to: number): number {
   const d = (to - from) % (Math.PI * 2);
   return d > Math.PI ? d - Math.PI * 2 : d < -Math.PI ? d + Math.PI * 2 : d;
 }
+
+/** [melee] Mitten Smack: jab out fast, hold a beat, pull back while the weapon comes back up. */
+export const MELEE_TIME = 0.34;
+const JAB_OUT = 0.07;
+const JAB_HOLD = 0.12;
+
+/**
+ * [melee] Pose `t` seconds into a smack. `jab` is 0 (fist out of view) to 1 (fully out at the crosshair);
+ * `dip` is how far the held weapon is lowered aside, 0..1.
+ */
+export function meleePose(t: number): { jab: number; dip: number } {
+  if (!(t >= 0) || t >= MELEE_TIME) return { jab: 0, dip: 0 };
+  const dip = t < 0.05 ? smooth(t / 0.05) : t < 0.2 ? 1 : smooth(1 - (t - 0.2) / (MELEE_TIME - 0.2));
+  if (t < JAB_OUT) return { jab: smooth(t / JAB_OUT), dip };
+  if (t < JAB_HOLD) return { jab: 1, dip };
+  return { jab: smooth(1 - (t - JAB_HOLD) / (MELEE_TIME - JAB_HOLD)), dip };
+}
