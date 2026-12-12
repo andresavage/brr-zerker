@@ -46,6 +46,7 @@ import { SplashView } from './ui/splash'; // [streaks]
 import { matchSettings, spreadSpawn, standings, clockMs, type MatchState } from './sim/match'; // [match]
 import { MatchSync } from './net/matchSync'; // [match]
 import { MatchHud } from './ui/matchHud'; // [match]
+import { Viewmodel } from './render/viewmodel'; // [viewmodel]
 
 
 const HORIZONTAL_FOV = 100;
@@ -76,6 +77,7 @@ const sky = createSky(scene);
 scene.add(buildArenaView(iglooYard));
 const snowballView = new SnowballView(scene);
 const splats = new SplatView(scene); // [fx]
+const viewmodel = new Viewmodel(); // [viewmodel] the weapon in your hand
 
 const arena = new Arena(iglooYard);
 const randomSpawn = () => iglooYard.spawns[Math.floor(Math.random() * iglooYard.spawns.length)];
@@ -113,6 +115,7 @@ let name = loadName();
 // Save a first-visit random name so the start screen shows the same one
 saveName(name);
 let look = lookFromLoadout(loadLoadout());
+viewmodel.setLook(look); // [viewmodel]
 /** Room from an invite link (or the Invite button), joined when the player presses Play. */
 let pendingRoom = roomFromUrl();
 hud.showRoom(pendingRoom ?? 'none yet', location.href);
@@ -382,6 +385,7 @@ function openSession(room: string) {
       const owner = remotes.get(peerId)?.remote.collider ?? null;
       const seed = typeof event.seed === 'number' && Number.isFinite(event.seed) ? event.seed | 0 : 0; // [weapons]
       snowballs.fire(parseWeapon(event.weapon), new THREE.Vector3(...event.origin), new THREE.Vector3(...event.aim), owner, false, seed, 0); // [weapons]
+      remotes.get(peerId)?.view.recoilHeld(); // [viewmodel]
       sfx.throw({ x: event.origin[0], y: event.origin[1], z: event.origin[2] }); // [fx]
     },
     onHit(peerId, event) {
@@ -540,6 +544,7 @@ const menus = createMenus({
   onPlay(chosenName, loadout, choice: MatchChoice) {
     name = chosenName;
     look = lookFromLoadout(loadout);
+    viewmodel.setLook(look); // [viewmodel] sleeve and mitten colours
     // [abilities] per-character max health and run speed; the Snowman gets Pack It On
     const character = getCharacter(loadout.character);
     combat.setCharacter(character.health, character.id === 'snowman');
@@ -601,6 +606,7 @@ if (import.meta.env.DEV) {
 if (import.meta.env.DEV) Object.assign(window, { brrPowerups: { buffs, applyItem } }); // [powerups]
 if (import.meta.env.DEV) Object.assign(window, { brrFx: { sfx, splats, snowballs, input } }); // [fx]
 if (import.meta.env.DEV) Object.assign(window, { brrWeapons: { arsenal } }); // [weapons]
+if (import.meta.env.DEV) Object.assign(window, { brrViewmodel: viewmodel }); // [viewmodel]
 
 function fitToWindow() {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -696,6 +702,7 @@ renderer.setAnimationLoop((time) => {
       const seed = (Math.random() * 0x7fffffff) | 0;
       snowballs.fire(fired, eye, aim, player.collider, true, seed, power);
       sfx.throw(); // [fx]
+      viewmodel.fire(fired); // [viewmodel] recoil / throw swing
       session?.sendThrow({ origin: [eye.x, eye.y, eye.z], aim: [aim.x, aim.y, aim.z], weapon: fired, seed });
     }
     snowballs.tick(TICK, (ball, collider, point, normal) => {
@@ -727,6 +734,7 @@ renderer.setAnimationLoop((time) => {
           combat.snowpack.stacks, // [abilities]
           buffs.invisible, // [powerups]
           buffs.damageMultiplier > 1, // [powerups] Brr-zerk glow
+          arsenal.current, // [viewmodel] shown in our hand on their screens
         ),
       );
     }
@@ -771,4 +779,13 @@ renderer.setAnimationLoop((time) => {
   buffBar.update(combat.armor, buffs.timers()); // [powerups]
   hud.setAbility(player.ability && ABILITY[player.ability].name, player.abilityCooldown); // [abilities]
   renderer.render(scene, camera);
+  // [viewmodel] weapon in hand, drawn over the world in its own pass; hidden in menus and while frozen
+  viewmodel.visible = !menus.open && !combat.frozen;
+  viewmodel.update(
+    frameTime,
+    { weapon: arsenal.current, speed: Math.hypot(player.velocity.x, player.velocity.z), grounded: player.grounded, yaw: input.yaw, pitch: input.pitch },
+    camera.aspect,
+    input instanceof TouchControls || Math.min(window.innerWidth, window.innerHeight) < 500,
+  );
+  viewmodel.render(renderer);
 });
