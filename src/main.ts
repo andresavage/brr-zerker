@@ -9,7 +9,7 @@ import { isTouchDevice, TouchControls } from './input/touch';
 import { decodeState, encodeState } from './net/protocol';
 import { RemotePlayer } from './net/remotePlayer';
 import { bestMatch, Lobby, lobbyRole, MAX_PLAYERS, shouldMerge, type Listing } from './net/lobby';
-import { Session, type SessionEvents } from './net/session';
+import { Session } from './net/session';
 import { buildArenaView } from './render/arenaView';
 import { PlayerView } from './render/playerView';
 import { createSky } from './render/sky';
@@ -136,57 +136,60 @@ function removeRemote(peerId: string) {
   return entry;
 }
 
-const sessionEvents: SessionEvents = {
-  onPeerJoin(peerId) {
-    remoteFor(peerId);
-    hud.setPlayerCount(remotes.size + 1);
-  },
-  onPeerLeave(peerId) {
-    const entry = removeRemote(peerId);
-    if (!entry) return;
-    hud.feed(`${entry.remote.name} left`);
-    showScores();
-    hud.setPlayerCount(remotes.size + 1);
-  },
-  onHello(peerId, hello) {
-    const { remote, view } = remoteFor(peerId);
-    remote.name = hello.name.slice(0, 20);
-    view.setName(remote.name);
-    view.setLook(parseLook(hello.look));
-    // Later hellos are name or loadout changes, not new arrivals
-    if (!greeted.has(peerId)) hud.feed(`${remote.name} joined`);
-    greeted.add(peerId);
-    if (!scores.has(peerId)) scores.set(peerId, 0);
-    showScores();
-  },
-  onState(peerId, data) {
-    const state = decodeState(data);
-    if (state) remoteFor(peerId).remote.receive(state, performance.now());
-  },
-  onThrow(peerId, event) {
-    const owner = remotes.get(peerId)?.remote.collider ?? null;
-    snowballs.throw(new THREE.Vector3(...event.origin), new THREE.Vector3(...event.aim), owner, false);
-  },
-  onHit(peerId, event) {
-    if (event.target !== session?.selfId) return;
-    const result = combat.takeHit(COMBAT.snowballDamage);
-    if (result === 'ignored') return;
-    hud.hurt();
-    player.knockback(new THREE.Vector3(...event.direction), COMBAT.knockbackSpeed, COMBAT.knockbackLift);
-    hud.setHealth(combat.health);
-    if (result === 'frozen') {
-      session?.sendFreeze({ by: peerId });
-      addFreeze(peerId);
-      hud.feed(`${nameOf(peerId)} froze you!`);
-      hud.showFrozen(nameOf(peerId));
-    }
-  },
-  onFreeze(peerId, event) {
-    addFreeze(event.by);
-    const by = event.by === session?.selfId ? 'You' : nameOf(event.by);
-    hud.feed(`${by} froze ${nameOf(peerId)}`);
-  },
-};
+/** Opens a match; the handlers keep the game in sync with the other players in it. */
+function openSession(room: string) {
+  return new Session(room, { name, look }, {
+    onPeerJoin(peerId) {
+      remoteFor(peerId);
+      hud.setPlayerCount(remotes.size + 1);
+    },
+    onPeerLeave(peerId) {
+      const entry = removeRemote(peerId);
+      if (!entry) return;
+      hud.feed(`${entry.remote.name} left`);
+      showScores();
+      hud.setPlayerCount(remotes.size + 1);
+    },
+    onHello(peerId, hello) {
+      const { remote, view } = remoteFor(peerId);
+      remote.name = hello.name.slice(0, 20);
+      view.setName(remote.name);
+      view.setLook(parseLook(hello.look));
+      // Later hellos are name or loadout changes, not new arrivals
+      if (!greeted.has(peerId)) hud.feed(`${remote.name} joined`);
+      greeted.add(peerId);
+      if (!scores.has(peerId)) scores.set(peerId, 0);
+      showScores();
+    },
+    onState(peerId, data) {
+      const state = decodeState(data);
+      if (state) remoteFor(peerId).remote.receive(state, performance.now());
+    },
+    onThrow(peerId, event) {
+      const owner = remotes.get(peerId)?.remote.collider ?? null;
+      snowballs.throw(new THREE.Vector3(...event.origin), new THREE.Vector3(...event.aim), owner, false);
+    },
+    onHit(peerId, event) {
+      if (event.target !== session?.selfId) return;
+      const result = combat.takeHit(COMBAT.snowballDamage);
+      if (result === 'ignored') return;
+      hud.hurt();
+      player.knockback(new THREE.Vector3(...event.direction), COMBAT.knockbackSpeed, COMBAT.knockbackLift);
+      hud.setHealth(combat.health);
+      if (result === 'frozen') {
+        session?.sendFreeze({ by: peerId });
+        addFreeze(peerId);
+        hud.feed(`${nameOf(peerId)} froze you!`);
+        hud.showFrozen(nameOf(peerId));
+      }
+    },
+    onFreeze(peerId, event) {
+      addFreeze(event.by);
+      const by = event.by === session?.selfId ? 'You' : nameOf(event.by);
+      hud.feed(`${by} froze ${nameOf(peerId)}`);
+    },
+  });
+}
 
 /** Leaves the current match and clears everything that belonged to it. */
 function leaveMatch() {
@@ -212,7 +215,7 @@ function joinMatch(room: string, how: { quick?: boolean; created?: boolean } = {
     return;
   }
   leaveMatch();
-  session = new Session(room, { name, look }, sessionEvents);
+  session = openSession(room);
   matchInfo = { quick: !!how.quick, created: !!how.created, joinedAt: performance.now() };
   setRoomInUrl(room);
   hud.showRoom(room, location.href);
@@ -285,6 +288,10 @@ setInterval(tickLobby, 1000);
 window.addEventListener('pagehide', () => {
   session?.leave();
   lobby?.leave();
+});
+// Coming back via the back/forward cache would find those rooms closed: start fresh
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) location.reload();
 });
 
 hud.setHealth(combat.health);
