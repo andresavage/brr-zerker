@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import './style.css';
+import { account } from './account'; // [account] first: restores the #room hash after an Auth0 redirect
 import { iglooYard } from './content/maps/iglooYard';
 import { KeyboardMouse } from './input/keyboardMouse';
 import { buildArenaView } from './render/arenaView';
@@ -35,6 +36,7 @@ const player = new Player(arena, iglooYard.spawns[0]);
 const snowballs = new Snowballs(arena);
 
 const hud = new Hud();
+account.init(); // [account] coin counter + optional login (hidden without VITE_AUTH0_* config)
 const input = new KeyboardMouse(renderer.domElement);
 input.yaw = player.yaw;
 input.onLockChange = (locked) => hud.setLocked(locked);
@@ -76,6 +78,8 @@ renderer.setAnimationLoop((time) => {
     player.eye(eye);
     if (frame.fire) snowballs.throw(eye, aimDirection(frame.yaw, frame.pitch), player.collider);
     snowballs.tick(TICK);
+    // [account] TODO: when the multiplayer hit callback lands, award +1 coin per snowball hit on another player:
+    //   account.awardCoins(1, 'snowball-hit');
     arena.step();
     accumulator -= TICK;
   }

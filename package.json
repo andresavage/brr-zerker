@@ -7,9 +7,10 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run --dir src"
   },
   "dependencies": {
+    "@auth0/auth0-spa-js": "^2.31.0",
     "@dimforge/rapier3d-compat": "^0.21.0",
     "three": "^0.187.0"
   },
