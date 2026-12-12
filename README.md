@@ -37,4 +37,4 @@ src/style.css       Full-screen canvas + HUD styles
 
 ## Ideas / roadmap
 
-_TBD_
+See the [game spec](docs/SPEC.md).

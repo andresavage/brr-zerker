@@ -1,0 +1,331 @@
+# Brr-zerker — Game Spec
+
+**Status:** Draft v0.1 · **Last updated:** 2026-12-12
+
+**How to read this:** Section 1 is what's been decided. Everything after it is a **proposal** until confirmed. Numbers are starting values for tuning, not final balance. Things that need a decision are collected in [Open questions](#19-open-questions).
+
+---
+
+## 1. Decided so far
+
+- **Name:** Brr-zerker
+- **Genre:** Snowball-fighting arena game in the browser
+- **Library:** Three.js (TypeScript + Vite)
+- **Feel:** Physics and movement like **Quake / Unreal Tournament**: fast, skill-based, modern
+- **Characters (switchable):** Penguin, Polar Bear, Snowman
+- **Snowman mechanic:** Getting hit by snowballs gives the Snowman **more health and power** as a **short-lived buff**
+- **Content:** Unlockables, weapons, cosmetics
+- **Visuals:** Doesn't need to look amazing. **Performance in the browser comes first.**
+- **Controls:** On-screen buttons for touch devices (mobile/tablet), plus desktop
+
+---
+
+## 2. Pitch
+
+A fast, goofy arena shooter where penguins, polar bears and snowmen strafe-jump, dodge and snow-jump around frozen arenas pelting each other with snowballs. Easy to pick up in a browser tab, with a high skill ceiling for movement nerds.
+
+**Pillars**
+1. **Movement is the skill.** Air control, strafe-jumping, dodging and snow-jumping reward mastery like Quake/UT.
+2. **Instant fun.** Click a link, play in seconds, on desktop or phone.
+3. **Runs everywhere.** Low-poly and readable. Frame rate beats fidelity.
+4. **Playful, not violent.** Players get *frozen*, not killed.
+
+---
+
+## 3. Core loop
+
+**In a match:** spawn → grab weapons, health and armor pickups → fight → get frozen → respawn in ~2 s → repeat until the score or time limit.
+
+**Between matches:** earn XP and currency → level up → unlock cosmetics → customize character → play again.
+
+**Terminology:** an elimination is a **freeze**. "X froze Y" in the killfeed.
+
+---
+
+## 4. Movement & physics
+
+Quake 3 / UT-derived character movement, written as a custom kinematic controller (no general physics engine for players).
+
+| Mechanic | Behavior | Starting value |
+| --- | --- | --- |
+| Run speed | Ground max speed | 10 m/s |
+| Ground accel / friction | Quake-style accelerate + friction | accel 10, friction 6 |
+| Air accel | Low air accel enables **strafe-jumping / bunny hopping** | 1 (plus light air control) |
+| Gravity | Snappy arcs, not floaty | 25 m/s² |
+| Jump | Hold-to-rejump allowed (bhop-friendly) | 8.5 m/s |
+| **Dodge** (UT) | Double-tap a direction (or Dodge key + direction) for a horizontal burst + small hop | 15 m/s, 0.35 s cooldown |
+| **Wall dodge** (UT) | Dodge off a wall while airborne | Same as dodge |
+| **Snow-jump** | Rocket-jump analog: self-knockback from Avalanche Launcher splash | Self-damage at 50% |
+| Crouch / slide | Crouch while moving fast to slide briefly | 0.6 s |
+| **Ice surfaces** | Map zones with near-zero friction | friction 0.5 |
+| Jump pads / teleporters | Map features (snow geysers, ice portals) | n/a |
+| Fall damage | None | n/a |
+
+Knockback on hit is important to the feel. Every snowball pushes the target, and splash weapons push hard.
+
+---
+
+## 5. Combat
+
+### 5.1 Health, armor, damage
+
+- **Health:** 100 base (varies per character, see §6). Overheal up to 200, decaying 1/s back to max.
+- **Armor ("Layers"):** absorbs 2/3 of incoming damage until depleted. Max 100.
+- **Headshots:** only for precision weapons (Icicle Lance), ×1.5.
+- **Respawn:** 2 s, with 1.5 s of spawn protection (broken by firing).
+- Players start each life with **only the Snowball**. Other weapons are picked up on the map, arena-style.
+
+### 5.2 Weapons
+
+Every weapon has a **primary** and an **alt fire** (UT-style). Weapon switching is near-instant.
+
+| # | Weapon | Role | Primary | Alt fire | Start dmg |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Snowball** (default) | All-rounder, infinite ammo | Quick throw, arcing | Hold to pack a harder, faster ball | 20 / up to 45 |
+| 2 | **Slushgun** | Close range | Spread of slush pellets | Single slush glob that **slows** the target | 8 × 7 pellets |
+| 3 | **Flurry** | Sustained DPS | Rapid snowball stream | Wider spray, more spread | 8 at 10/s |
+| 4 | **Icicle Lance** | Long range precision | Very fast icicle, headshots | Zoom | 70 |
+| 5 | **Avalanche Launcher** | Splash, snow-jumping | Big snow shell, splash + knockback | Lobbed shell that bursts on a timer | 90 direct / 60 splash |
+| 6 | **Snow Bomb** | Area denial | Bouncing bomb | Sticky bomb | 70 splash |
+
+**Status effect, Chill:** some hits slow movement by 30% for 1.5 s. Shown as frost on the screen edges.
+
+### 5.3 Pickups & power-ups
+
+| Pickup | Effect | Respawn |
+| --- | --- | --- |
+| Hot Cocoa | +25 health (up to max) | 20 s |
+| Thermos | +100 health (overheal) | 45 s |
+| Scarf | +25 armor | 25 s |
+| Parka | +50 armor | 45 s |
+| Snow pile | Ammo for held weapons | 15 s |
+| **Brr-zerk** | ×3 damage for 20 s (the Quad Damage equivalent) | 90 s |
+| Whiteout | Near-invisibility for 20 s | 90 s |
+| Sugar Rush | +30% speed, faster fire for 15 s | 60 s |
+
+---
+
+## 6. Characters
+
+Players choose a character before each match (and can switch between lives). Differences stay **small** (±10–20%) so movement and aim skill dominate, as in UT.
+
+| | Penguin | Polar Bear | Snowman |
+| --- | --- | --- | --- |
+| Role | Agile skirmisher | Tank / area control | Bruiser that feeds on hits |
+| Health | 90 | 120 | 100 |
+| Speed | +10% | −10% | Base |
+| Hitbox | Small | Large | Medium (grows when buffed) |
+| Ability | **Belly Slide** (active) | **Ground Slam** (active) | **Pack It On** (passive) |
+
+### Abilities
+
+- **Penguin · Belly Slide** (6 s cooldown): drops onto its belly and slides fast with very low friction and a smaller hitbox. Can throw while sliding. Chains with ice surfaces.
+- **Polar Bear · Ground Slam** (10 s cooldown): used in the air. Slams down for area damage (30) and big knockback around the landing point.
+- **Snowman · Pack It On** (passive, as decided):
+  - Every snowball hit **still deals damage**, but also adds a **Snowpack** stack (max 5).
+  - Each stack gives **+10 temporary health** and **+6% damage**.
+  - Stacks last **4 s**, and each new hit refreshes the timer. When it expires, all stacks drop at once.
+  - The Snowman **visibly grows ~5% per stack**, so a buffed Snowman is a bigger target (counterplay).
+  - Damage is applied before the bonus, so focused fire still beats it.
+
+---
+
+## 7. Game modes
+
+| Mode | Description | Phase |
+| --- | --- | --- |
+| **Free-for-all** | Most freezes wins. 10 min or 25 freezes. | MVP |
+| **Team Freeze** | Team deathmatch, 2 teams | v1 |
+| **Capture the Carrot** | CTF: steal the enemy snowman's carrot nose | v1 |
+| Last Penguin Standing | Elimination rounds, no respawn | Later |
+| King of the Igloo | Hold the zone | Later |
+
+**Bots** for single-player practice and to fill matches, with Easy / Normal / Hard / Brr-zerk difficulty.
+
+---
+
+## 8. Maps
+
+Small to medium arenas built for movement: verticality, jump pads, ice patches and long sightlines for the Icicle Lance.
+
+| Map | Theme | Signature feature |
+| --- | --- | --- |
+| **Igloo Yard** (MVP greybox) | Village of igloos | Rooftop routes, jump pads |
+| Frozen Lake | Open ice sheet | Low-friction center, slide combat |
+| Ski Lodge | Chalet + slopes | Downhill speed lanes |
+| Glacier Fortress | Ice castle | Teleporters, CTF-friendly symmetry |
+
+Built from low-poly modular pieces (glTF). Collision uses simplified meshes.
+
+---
+
+## 9. Progression & unlockables
+
+- **XP** from freezes, assists, objectives, wins and finishing matches.
+- **Player level** 1–50. Each level grants a reward (cosmetic or currency).
+- **Currency: Snowflakes.** Earned only by playing, spent in a cosmetic shop.
+- **Challenges:** daily and weekly (e.g. "Freeze 10 players while sliding").
+- **Achievements** unlock specific items (e.g. 100 freezes as Penguin → Golden Beak).
+- **Weapons:** the proposal is that all weapons are available in every match for fairness. Unlocks are **weapon skins**, not stronger weapons. *(See open questions.)*
+- **Save data:** stored locally (localStorage, versioned) for the MVP. Accounts come later.
+
+---
+
+## 10. Cosmetics
+
+Shared slots across characters where possible, with per-character attach points.
+
+| Slot | Examples |
+| --- | --- |
+| Hat | Beanie, earmuffs, top hat, **Viking helmet** |
+| Face | Goggles, sunglasses, carrot-nose variants, war paint |
+| Neck | Scarves, bandanas |
+| Back | Fur cape, backpack, sled |
+| Character skin | Emperor penguin, grizzly-dyed bear, coal-button snowman |
+| Snowball skin | Glitter, rainbow, coal-studded, golden |
+| Splat effect | Confetti, frost burst, sparkles |
+| Trail | Dodge / jump trails |
+| Emote / victory pose | Dance, flex, belly flop |
+| Player card | Banner + title for the scoreboard |
+
+**Theme set idea, "Berserker":** Viking helmet, fur cape and war paint, tying into the name.
+
+---
+
+## 11. Controls
+
+All devices map to the same **actions**, so game code never reads raw keys.
+
+### Desktop (keyboard + mouse, pointer lock)
+
+| Action | Binding |
+| --- | --- |
+| Move | W A S D |
+| Look | Mouse |
+| Jump | Space |
+| Dodge | Double-tap direction, or Shift + direction |
+| Crouch / slide | Ctrl or C |
+| Primary / alt fire | Left / right mouse |
+| Ability | E |
+| Weapons | 1–6, mouse wheel, Q = last weapon |
+| Scoreboard / menu | Tab / Esc |
+
+All bindings are rebindable.
+
+### Gamepad
+
+Standard Gamepad API layout: sticks to move and look, triggers to fire, face buttons for jump, dodge and ability, bumpers to cycle weapons. Light aim assist.
+
+### Touch (on-screen buttons)
+
+- **Landscape only.** Detected with `(pointer: coarse)` / touch events.
+- **Left side:** floating virtual joystick for movement.
+- **Right side:** drag anywhere to look.
+- **Buttons:** Fire (large, can drag-aim while held), Alt fire, Jump, Dodge (or swipe), Ability, Crouch.
+- **Weapon bar:** tap icons at the top.
+- **Options:** auto-fire when the crosshair is on an enemy, light aim assist, and adjustable button size, opacity and position.
+
+---
+
+## 12. HUD & UI
+
+**In-game HUD:** crosshair, hit markers with sound, damage direction indicator, health and armor, ammo, weapon bar, ability cooldown, buff timers (Snowpack stacks, power-ups), killfeed, announcer text, timer and score, scoreboard (Tab), respawn screen.
+
+**Menus:** main menu, play (mode / map / bots), locker (character + cosmetics), progression / shop, settings.
+
+The HUD and menus are an HTML/CSS overlay on top of the canvas: cheap, crisp at any resolution, and easy to make touch-friendly.
+
+---
+
+## 13. Audio
+
+- **Gameplay-critical:** footsteps (snow crunch, ice squeak), throws, impacts and splats, hit confirmation, pickups, power-up spawn cues. All positional.
+- **Announcer (UT-style):** "First Frost!", "Double Freeze!", "Brr-zerk!", "Snowtacular!", "Unfreezable!"
+- **Music:** menu theme, optional in-match track.
+
+---
+
+## 14. Art direction & performance
+
+**Look:** low-poly, flat or toon shading, vertex colors, few or no textures. Readable silhouettes and clear team colors over detail.
+
+**Performance targets**
+- 60 fps on a mid-range laptop with integrated graphics at 1080p.
+- 60 fps target (30 floor) on mid-range phones (iPhone 12 / Pixel 6 class).
+- Fewer than 150 draw calls per frame.
+- First load under 5 MB.
+
+**Techniques:** instancing for snowballs and particles, object pooling, no per-frame allocations in hot paths, Lambert/Toon materials over Standard, optional shadows, compressed glTF (meshopt/Draco).
+
+**Quality presets:** Low / Medium / High, plus automatic resolution scaling when the frame rate drops.
+
+---
+
+## 15. Technical architecture
+
+- **Stack:** Three.js, TypeScript, Vite (decided). WebGL2 renderer. WebGPU possible later.
+- **Simulation separate from rendering.** Gameplay (movement, weapons, damage, rules) lives in DOM-free TS modules on a **fixed 60 Hz tick**, with interpolated rendering. This keeps physics consistent and lets a future multiplayer server reuse the same code.
+- **Collision:** capsule vs level mesh using `three-mesh-bvh`. Quake-style slide move (clip velocity against planes) with step-up for stairs.
+- **Projectiles:** swept spheres vs level BVH and player capsules.
+- **Data-driven content:** characters, weapons, pickups and cosmetics defined in data tables for easy tuning.
+- **Proposed layout:**
+  ```
+  src/
+    main.ts
+    sim/       movement, weapons, damage, game rules (no DOM / no rendering)
+    render/    scene, models, effects, camera
+    input/     keyboard-mouse, gamepad, touch → actions
+    ui/        HUD + menus (HTML/CSS overlay)
+    audio/
+    content/   characters, weapons, cosmetics, maps (data)
+    net/       multiplayer (later)
+  public/assets/
+  docs/
+  ```
+- **Tooling:** ESLint + Prettier, Vitest for `sim/`, GitHub Actions CI (typecheck, test, build).
+- **Hosting:** static hosting (TBD).
+- **Multiplayer (later phase):** authoritative Node server over WebSockets, client-side prediction with reconciliation for your own movement, interpolation for other players, lag-compensated hit detection.
+
+---
+
+## 16. Settings
+
+Mouse and touch sensitivity, FOV slider (90–120), invert Y, keybinds, crosshair style and color, volume (master / SFX / announcer / music), quality preset, resolution scale, frame-rate counter, touch layout editor, colorblind-friendly team colors.
+
+---
+
+## 17. Milestones
+
+| # | Milestone | Done when |
+| --- | --- | --- |
+| M0 | Scaffold | ✅ Vite + Three.js + TS project, repo |
+| M1 | Movement prototype | First-person Quake-style movement (strafe-jump, dodge, slide) on a greybox Igloo Yard |
+| M2 | Combat core | Snowball primary/alt, health, armor, knockback, hit markers, target dummies |
+| M3 | Characters | Penguin, Polar Bear, Snowman with abilities and the Snowpack buff |
+| M4 | Playable FFA | Bots, pickups, respawns, HUD, scoreboard, match flow |
+| M5 | Touch controls | On-screen joystick and buttons, playable on a phone |
+| M6 | Arsenal | All six weapons, power-ups, Avalanche snow-jumping |
+| M7 | Progression | XP, levels, Snowflakes, unlocks, locker, cosmetics |
+| M8 | Polish | Audio, announcer, settings, quality presets, more maps |
+| M9 | Multiplayer | Online matches (if in scope) |
+
+---
+
+## 18. Out of scope for v1
+
+Real-money purchases, voice chat, map editor, ranked matchmaking, user-generated content, high-fidelity graphics.
+
+---
+
+## 19. Open questions
+
+1. **Snowman:** a selectable character with a passive buff (as written in §6), or a power-up / transformation any character can get?
+2. **Single-player or multiplayer?** Bots only, online multiplayer, or both? Which comes first?
+3. **Camera:** first-person (true Quake/UT, as assumed here) or third-person (shows off cosmetics)?
+4. **Character stats:** small stat differences (as proposed), or identical stats with only abilities differing?
+5. **Weapons as unlockables:** skins only (as proposed), or unlock actual new weapons through progression?
+6. **Monetization:** none / earned-only (as proposed), or optional purchases later?
+7. **Accounts:** is local saving fine for now, or are logins and cloud saves needed early?
+8. **Audience / tone:** family-friendly ("freeze", no gore), as assumed?
+9. **Hosting:** where should it be deployed (GitHub Pages, Netlify, Cloudflare Pages, itch.io)?
+10. **Bot vs player balance on mobile:** should touch players be matched separately, or mixed with mouse players?
