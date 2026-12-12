@@ -23,6 +23,8 @@ export interface SessionEvents {
   onThrow(peerId: string, event: ThrowEvent): void;
   onHit(peerId: string, event: HitEvent): void;
   onFreeze(peerId: string, event: FreezeEvent): void;
+  /** [match] The match state (round, phase, clock, scores); untrusted, check it with parseMatch. */
+  onMatch?(peerId: string, data: unknown): void;
 }
 
 type Room = ReturnType<typeof joinRoom>;
@@ -68,6 +70,7 @@ export class Session {
   private readonly throwAction;
   private readonly hit;
   private readonly freeze;
+  private readonly match; // [match]
   private profile: Hello;
   private closed = false;
   /** Peers that left; a movement packet still in flight from them must not bring them back as a ghost. */
@@ -81,7 +84,7 @@ export class Session {
       get: (target, key: keyof SessionEvents) =>
         (peerId: string, ...args: unknown[]) => {
           if (this.closed || this.departed.has(peerId)) return;
-          (target[key] as (...a: unknown[]) => void)(peerId, ...args);
+          (target[key] as ((...a: unknown[]) => void) | undefined)?.(peerId, ...args);
         },
     });
     // Trystero needs WebCrypto, which browsers only expose on https (or localhost); stay solo otherwise
@@ -91,12 +94,14 @@ export class Session {
     this.throwAction = this.room.makeAction<ThrowEvent>('throw');
     this.hit = this.room.makeAction<HitEvent>('hit');
     this.freeze = this.room.makeAction<FreezeEvent>('freeze');
+    this.match = this.room.makeAction<object>('match'); // [match]
 
     this.hello.onMessage((data, { peerId }) => events.onHello(peerId, data));
     this.state.onMessage((data, { peerId }) => events.onState(peerId, data));
     this.throwAction.onMessage((data, { peerId }) => events.onThrow(peerId, data));
     this.hit.onMessage((data, { peerId }) => events.onHit(peerId, data));
     this.freeze.onMessage((data, { peerId }) => events.onFreeze(peerId, data));
+    this.match.onMessage((data, { peerId }) => events.onMatch?.(peerId, data)); // [match]
 
     this.room.onPeerJoin(({ peerId }) => {
       this.departed.delete(peerId);
@@ -156,6 +161,12 @@ export class Session {
 
   sendFreeze(event: FreezeEvent) {
     void this.freeze.send(event);
+  }
+
+  /** [match] The match state, to everyone or to one player (a late joiner, or the host). */
+  sendMatch(state: object, target?: string) {
+    if (this.closed) return;
+    void this.match.send(state, target ? { target } : undefined).catch(() => {});
   }
 
   private openFastChannel(peerId: string, events: SessionEvents) {

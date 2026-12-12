@@ -89,6 +89,13 @@ export class Combat {
     return true;
   }
 
+  /** [match] A new round: thawed, full health, spawn protection. */
+  reset() {
+    this.frozenFor = 0;
+    this.health = this.maxHealth;
+    this.protectedFor = COMBAT.spawnProtection;
+  }
+
   /** Throwing gives up spawn protection. */
   onFire() {
     this.protectedFor = 0;
