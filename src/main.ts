@@ -576,6 +576,7 @@ if (import.meta.env.DEV) {
       splash, // [streaks]
       streakFreeze, // [streaks]
       matchSync, // [match]
+      matchHud, // [match]
       get session() {
         return session;
       },

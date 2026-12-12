@@ -90,7 +90,8 @@ export class Session {
       get: (target, key: keyof SessionEvents) =>
         (peerId: string, ...args: unknown[]) => {
           if (this.closed || this.departed.has(peerId)) return;
-          (target[key] as ((...a: unknown[]) => void) | undefined)?.(peerId, ...args);
+          // Returns the handler's value: pickupSnapshot() answers with the snapshot to send (was always undefined)
+          return (target[key] as ((...a: unknown[]) => unknown) | undefined)?.(peerId, ...args);
         },
     });
     // Trystero needs WebCrypto, which browsers only expose on https (or localhost); stay solo otherwise

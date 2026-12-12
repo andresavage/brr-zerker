@@ -183,6 +183,7 @@
   overflow: hidden;
   padding: 18px 22px 16px;
   text-align: center;
+  background: rgba(255, 255, 255, 0.94);
   animation: me-in 0.5s cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
