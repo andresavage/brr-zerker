@@ -210,6 +210,8 @@ canvas {
 
 #frozen[hidden] {
   display: none;
+}
+
 #character-select {
   display: flex;
   justify-content: center;
