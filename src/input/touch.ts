@@ -10,7 +10,7 @@ const FIRE_REPEAT_TICKS = 18;
 /** A Crouch press held longer than this acts like holding C: let go and you stand up. A quick tap toggles. */
 const CROUCH_HOLD_MS = 300;
 
-type Button = 'fire' | 'jump' | 'dodge' | 'crouch';
+type Button = 'fire' | 'jump' | 'dodge' | 'crouch' | 'ability';
 type Role = 'stick' | 'look' | Button;
 
 const BUTTONS: { button: Button; label: string }[] = [
@@ -18,6 +18,7 @@ const BUTTONS: { button: Button; label: string }[] = [
   { button: 'jump', label: 'Jump' },
   { button: 'dodge', label: 'Dodge' },
   { button: 'crouch', label: 'Crouch' },
+  { button: 'ability', label: 'Ability' },
 ];
 
 const HINTS =
@@ -61,6 +62,7 @@ export class TouchControls implements InputDevice {
   private crouchPressTurnedOn = false;
   private pendingDodge: Axes | null = null;
   private pendingFire = false;
+  private pendingAbility = false;
   private fireTicks = 0;
 
   constructor(target: HTMLElement) {
@@ -134,11 +136,13 @@ export class TouchControls implements InputDevice {
       crouch: this.crouch,
       dodge: this.pendingDodge,
       fire,
+      ability: this.pendingAbility,
       yaw: this.yaw,
       pitch: this.pitch,
     };
     this.pendingDodge = null;
     this.pendingFire = false;
+    this.pendingAbility = false;
     return frame;
   }
 
@@ -210,6 +214,8 @@ export class TouchControls implements InputDevice {
     this.held.set(button, (this.held.get(button) ?? 0) + 1);
     if (button === 'fire') {
       this.pendingFire = true;
+    } else if (button === 'ability') {
+      this.pendingAbility = true;
     } else if (button === 'dodge') {
       this.pendingDodge = dodgeDirection(this.stick);
     } else if (button === 'crouch') {

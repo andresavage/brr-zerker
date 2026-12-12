@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildCharacter, disposeCharacter, type Look } from './characters';
+import { packScale } from '../sim/snowpack'; // [abilities]
 
 /** What the view needs from a player each frame; `RemotePlayer` provides it. */
 export interface PlayerPose {
@@ -9,6 +10,8 @@ export interface PlayerPose {
   readonly crouching: boolean;
   /** Frozen players are hidden until they respawn. */
   readonly frozen: boolean;
+  /** [abilities] Snowman Snowpack stacks: the whole player grows with each one. */
+  readonly stacks?: number;
 }
 
 /** Horizontal speed at which the walk animation reaches full strength, in m/s. */
@@ -41,6 +44,7 @@ export class PlayerView {
   private crouch = 1;
   /** Offsets the idle bob so players standing together don't breathe in sync. */
   private readonly idleOffset = Math.random() * 10;
+  private growth = 1; // [abilities]
 
   constructor(name: string, look: Look) {
     this.look = look;
@@ -115,6 +119,10 @@ export class PlayerView {
     model.rotation.z = Math.sin(this.phase) * GAIT.roll * walk;
     model.rotation.x = -GAIT.lean * walk;
     model.scale.set(1 - idle * 0.012, 1 + idle * 0.02, 1 - idle * 0.012);
+
+    // [abilities] Snowpack growth, eased; scales about the feet, name tag included
+    this.growth = THREE.MathUtils.damp(this.growth, packScale(pose.stacks ?? 0), 8, dt || 1);
+    this.group.scale.setScalar(this.growth);
   }
 
   private buildModel() {

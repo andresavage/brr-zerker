@@ -14,7 +14,9 @@ import { PlayerView } from './render/playerView';
 import { createSky } from './render/sky';
 import { SnowballView } from './render/snowballView';
 import { Arena } from './sim/arena';
-import { COMBAT, Combat } from './sim/combat';
+import { COMBAT, Combat, hitDamage } from './sim/combat'; // [abilities] hitDamage
+import { getCharacter } from './content/characters'; // [abilities]
+import { ABILITY, abilityFor, slamHit } from './sim/abilities'; // [abilities]
 import { TICK } from './sim/constants';
 import { Player } from './sim/player';
 import { Snowballs } from './sim/snowballs';
@@ -167,7 +169,7 @@ const session = new Session(
     },
     onHit(peerId, event) {
       if (event.target !== session.selfId) return;
-      const result = combat.takeHit(COMBAT.snowballDamage);
+      const result = combat.takeHit(hitDamage(event.damage)); // [abilities] thrower's damage, clamped; 20 from older clients
       if (result === 'ignored') return;
       hud.hurt();
       sfx.hurt(); // [fx]
@@ -196,6 +198,12 @@ const menus = createMenus({
   onPlay(chosenName, loadout) {
     name = chosenName;
     look = lookFromLoadout(loadout);
+    // [abilities] per-character max health and run speed; the Snowman gets Pack It On
+    const character = getCharacter(loadout.character);
+    combat.setCharacter(character.health, character.id === 'snowman');
+    player.speedScale = character.speed;
+    player.ability = abilityFor(character.id);
+    hud.setHealth(combat.health, combat.maxHealth);
     session.sendHello({ name, look });
     showScores();
     sfx.unlock(); // [fx] the Ready click is the user gesture Safari needs before audio can start
@@ -252,7 +260,7 @@ renderer.setAnimationLoop((time) => {
     // Frozen players can still look around, but can't move or throw
     const sampled = input.sample();
     const frame = combat.frozen
-      ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false }
+      ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false, ability: false } // [abilities] ability
       : sampled;
     if (combat.tick(TICK)) {
       player.respawn(randomSpawn());
@@ -266,6 +274,15 @@ renderer.setAnimationLoop((time) => {
     previousEye.copy(eye);
     player.tick(frame, TICK);
     player.eye(eye);
+    // [abilities] Bear Ground Slam: hit everyone near the landing point
+    if (player.consumeSlam()) {
+      for (const { remote } of remotes.values()) {
+        const direction = remote.frozen ? null : slamHit(player.position, remote.position);
+        if (!direction) continue;
+        session.sendHit({ target: remote.id, direction, damage: ABILITY.slam.damage });
+        hud.hitConfirmed(++hits);
+      }
+    }
     sfx.movement(player.events); // [fx]
     footsteps.tickLocal(player.velocity, player.grounded && !player.sliding, arena.isOnIce(player.position), TICK); // [fx]
     footsteps.tickRemotes(remotes.values(), TICK); // [fx]
@@ -281,7 +298,7 @@ renderer.setAnimationLoop((time) => {
       const target = colliderOwners.get(collider.handle);
       if (!ball.mine || !target || remotes.get(target)?.remote.frozen) return;
       const { x, y, z } = ball.velocity;
-      session.sendHit({ target, direction: [x, y, z] });
+      session.sendHit({ target, direction: [x, y, z], damage: combat.throwDamage }); // [abilities] damage incl. Snowpack bonus
       hud.hitConfirmed(++hits);
       sfx.hitConfirm(); // [fx]
       account.awardCoins(1, 'snowball-hit'); // [account] +1 coin per hit on another player
@@ -299,6 +316,7 @@ renderer.setAnimationLoop((time) => {
           player.crouching,
           combat.frozen,
           combat.health,
+          combat.snowpack.stacks, // [abilities]
         ),
       );
     }
@@ -328,5 +346,8 @@ renderer.setAnimationLoop((time) => {
   splats.update(frameTime); // [fx]
   snowballView.sync(snowballs.active, alpha * TICK);
   hud.update(frameTime, Math.hypot(player.velocity.x, player.velocity.z));
+  hud.setHealth(combat.health, combat.maxHealth); // [abilities] catches Snowpack expiry; no-op when unchanged
+  hud.setPack(combat.snowpack.stacks, combat.snowpack.fraction); // [abilities]
+  hud.setAbility(player.ability && ABILITY[player.ability].name, player.abilityCooldown); // [abilities]
   renderer.render(scene, camera);
 });

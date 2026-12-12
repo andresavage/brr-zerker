@@ -211,3 +211,88 @@ canvas {
 #frozen[hidden] {
   display: none;
 }
+
+/* [abilities] Overheal on the health bar, and the Snowman's "Packed ×N" Snowpack indicator */
+#health-over {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  width: 0;
+  background: linear-gradient(90deg, #ffe08a, #fff6d6);
+  opacity: 0.9;
+  transition: width 0.15s ease-out;
+}
+
+/* Right of the health bar: the coin counter (account.css) sits above it */
+#pack {
+  position: absolute;
+  left: 208px;
+  bottom: 22px;
+  width: 130px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #0b6fa8;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+  transform-origin: left center;
+}
+
+#pack[hidden] {
+  display: none;
+}
+
+#pack .pack-track {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(16, 36, 56, 0.25);
+  overflow: hidden;
+}
+
+#pack .pack-timer {
+  height: 100%;
+  background: linear-gradient(90deg, #ffe08a, #ffffff);
+  transform-origin: left center;
+}
+
+#pack.gain {
+  animation: pack-gain 0.35s ease-out;
+}
+
+@keyframes pack-gain {
+  from {
+    color: #ffffff;
+    text-shadow: 0 0 12px #7fd3ff, 0 0 4px #ffffff;
+    transform: scale(1.25);
+  }
+}
+
+.brr-touch #pack {
+  top: calc(var(--safe-top, 0px) + 8px);
+  left: calc(var(--safe-left, 0px) + 206px);
+  bottom: auto;
+  width: 120px;
+}
+
+/* [abilities] Active ability readiness, above the hit counter */
+#ability {
+  position: absolute;
+  right: 16px;
+  bottom: 52px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0b6fa8;
+}
+
+#ability.cooling {
+  color: #102438;
+  opacity: 0.55;
+}
+
+#ability[hidden],
+.brr-touch #ability {
+  display: none;
+}

@@ -26,6 +26,8 @@ export class RemotePlayer {
   crouching = false;
   frozen = false;
   health = 100;
+  /** Snowman Snowpack stacks, for the growth effect. */
+  stacks = 0;
 
   private readonly states: PlayerState[] = [];
   /** Receiver clock minus sender clock, from the fastest packet seen. Maps our time onto the sender's timeline. */
@@ -96,5 +98,6 @@ export class RemotePlayer {
     this.crouching = nearest.crouching;
     this.frozen = nearest.frozen;
     this.health = nearest.health;
+    this.stacks = nearest.stacks;
   }
 }

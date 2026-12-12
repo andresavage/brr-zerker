@@ -12,6 +12,8 @@ export interface PlayerState {
   crouching: boolean;
   frozen: boolean;
   health: number;
+  /** Snowman Snowpack stacks, 0 for everyone else (and from older clients). */
+  stacks: number;
 }
 
 export interface Hello {
@@ -30,6 +32,8 @@ export interface HitEvent {
   target: string;
   /** Snowball travel direction, for knockback. */
   direction: [number, number, number];
+  /** Damage set by the thrower (Snowpack bonus included). Untrusted: clamp with hitDamage; older clients omit it. */
+  damage?: number;
 }
 
 /** Sent by a player who just got frozen, naming who froze them. */
@@ -40,6 +44,9 @@ export interface FreezeEvent {
 const STATE_FLOATS = 11;
 const CROUCHING = 1;
 const FROZEN = 2;
+/** Snowpack stacks live in bits 2-4 of the flags float; older clients send 0 there. */
+const STACKS_SHIFT = 2;
+const STACKS_MASK = 0b111;
 
 export function encodeState(
   time: number,
@@ -50,7 +57,9 @@ export function encodeState(
   crouching: boolean,
   frozen: boolean,
   health: number,
+  stacks = 0,
 ): Float32Array<ArrayBuffer> {
+  const packed = (Math.max(0, Math.min(STACKS_MASK, Math.round(stacks))) & STACKS_MASK) << STACKS_SHIFT;
   return new Float32Array([
     time,
     position.x,
@@ -61,7 +70,7 @@ export function encodeState(
     velocity.z,
     yaw,
     pitch,
-    (crouching ? CROUCHING : 0) | (frozen ? FROZEN : 0),
+    (crouching ? CROUCHING : 0) | (frozen ? FROZEN : 0) | packed,
     health,
   ]);
 }
@@ -81,5 +90,6 @@ export function decodeState(data: unknown): PlayerState | null {
     crouching: (floats[9] & CROUCHING) !== 0,
     frozen: (floats[9] & FROZEN) !== 0,
     health: floats[10],
+    stacks: (floats[9] >> STACKS_SHIFT) & STACKS_MASK,
   };
 }
