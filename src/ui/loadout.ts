@@ -1,51 +1,41 @@
-import { CHARACTERS, type CharacterId } from '../content/characters';
-import { HATS, NECKS } from '../content/cosmetics';
+import { parseOutfit, type Outfit } from '../content/cosmetics';
+import { CHARACTER_KINDS, type CharacterKind } from '../sim/characters';
 
-const KEY = 'brr-zerker:loadout';
-const VERSION = 2; // bumped: 3D roster and new cosmetics
+const KEY = 'brr-zerker.wardrobe';
 
-export interface Loadout {
-  character: CharacterId;
-  skins: Record<CharacterId, string>; // chosen skin per character
+/** Everything the player has picked to wear: a skin per character, plus hat and chest item for all of them. */
+export interface Wardrobe {
+  skins: Partial<Record<CharacterKind, string>>;
   hat: string;
   neck: string;
 }
 
-function defaults(): Loadout {
-  return {
-    character: 'penguin',
-    skins: Object.fromEntries(CHARACTERS.map((c) => [c.id, c.skins[0].id])) as Record<CharacterId, string>,
-    hat: 'none',
-    neck: 'none',
-  };
+export function outfitFor(wardrobe: Wardrobe, kind: CharacterKind): Outfit {
+  return parseOutfit(kind, { skin: wardrobe.skins[kind], hat: wardrobe.hat, neck: wardrobe.neck });
 }
 
-// Drop anything that no longer exists so old saves never break the menu.
-function clean(raw: Partial<Loadout>): Loadout {
-  const out = defaults();
-  if (CHARACTERS.some((c) => c.id === raw.character)) out.character = raw.character!;
-  for (const c of CHARACTERS) {
-    const skin = raw.skins?.[c.id];
-    if (c.skins.some((s) => s.id === skin)) out.skins[c.id] = skin!;
-  }
-  if (HATS.some((h) => h.id === raw.hat)) out.hat = raw.hat!;
-  if (NECKS.some((n) => n.id === raw.neck)) out.neck = raw.neck!;
-  return out;
-}
-
-export function loadLoadout(): Loadout {
+/** Saved wardrobe, cleaned so old or hand-edited saves can't break anything. */
+export function loadWardrobe(): Wardrobe {
+  let raw: Partial<Wardrobe> = {};
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
-    return saved?.v === VERSION ? clean(saved.data) : defaults();
+    raw = JSON.parse(localStorage.getItem(KEY) || '{}') ?? {};
   } catch {
-    return defaults();
+    // Storage blocked or corrupt; start fresh
   }
+  const wardrobe: Wardrobe = { skins: {}, hat: 'none', neck: 'none' };
+  for (const kind of CHARACTER_KINDS) {
+    const outfit = parseOutfit(kind, { skin: raw.skins?.[kind], hat: raw.hat, neck: raw.neck });
+    wardrobe.skins[kind] = outfit.skin;
+    wardrobe.hat = outfit.hat;
+    wardrobe.neck = outfit.neck;
+  }
+  return wardrobe;
 }
 
-export function saveLoadout(loadout: Loadout) {
+export function saveWardrobe(wardrobe: Wardrobe) {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ v: VERSION, data: loadout }));
+    localStorage.setItem(KEY, JSON.stringify(wardrobe));
   } catch {
-    /* storage blocked: loadout lasts for this session only */
+    // Storage blocked; choices last for this visit only
   }
 }

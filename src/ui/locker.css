@@ -3,6 +3,10 @@
   flex-direction: column;
   gap: 12px;
   overflow-y: auto;
+  /* Opens over the start screen, so hide what's behind it */
+  background: rgba(16, 36, 56, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
 .locker-top,

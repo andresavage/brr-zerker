@@ -2,6 +2,11 @@
 
 A browser snowball-fighting game built with [Three.js](https://threejs.org/).
 
+**Play:** https://lmartins18.github.io/brr-zerker/ (share the URL, including the `#room`, to play together) ·
+**Slides:** https://lmartins18.github.io/brr-zerker/presentation/
+
+Contributions welcome: fork the repo and open a pull request against `main`.
+
 ## Getting started
 
 ```bash
@@ -18,22 +23,69 @@ Then open the URL Vite prints (usually http://localhost:5173).
 | `npm run dev`     | Start the dev server with hot reload  |
 | `npm run build`   | Type-check and build to `dist/`       |
 | `npm run preview` | Serve the production build locally    |
+| `npm test`        | Run the client tests (movement, physics, accounts) |
+| `cd server && npm test` | Run the accounts/coins API tests |
 
 ## Project layout
 
 ```
-index.html          Page shell + HUD
-src/main.ts         Renderer, camera, input, game loop
-src/world.ts        Sky, lighting, ground, falling snow
-src/snowballs.ts    Throwing + snowball physics
-src/style.css       Full-screen canvas + HUD styles
+index.html               Page shell, HUD and click-to-play overlay
+src/main.ts              Wires everything together; fixed 60 Hz simulation loop
+src/sim/                 Gameplay simulation (no rendering, no DOM)
+  pmove.ts               Quake-style movement math (friction, accel, air strafing)
+  player.ts              Player body on Rapier's character controller (jump, dodge, slide)
+  arena.ts               Rapier collision world built from map data
+  snowballs.ts           Snowballs in flight (ray-cast so they can't tunnel)
+src/content/maps/        Map data (Igloo Yard greybox)
+src/render/              Three.js views: arena, sky + snowfall, snowballs, players
+  characters/            Penguin, Polar Bear and Snowman models built from primitives
+src/net/                 Peer-to-peer session, wire protocol, smoothed remote players
+src/input/               Keyboard + pointer-locked mouse, or on-screen touch controls -> input frames
+src/ui/                  HTML HUD, player name/room/color
+src/account/             Optional login (Auth0) + coins: overlay panel, HUD counter, API client
+server/                  Accounts + coins API (Node, Hono, node:sqlite); own package.json and Dockerfile
+docs/SPEC.md             Game spec
+preview.html             Dev-only character turntable (http://localhost:5173/preview.html?view=front)
+docs/AUTH.md             Accounts setup: Auth0, env vars, running and deploying the API
 ```
+
+## Multiplayer
+
+Peer-to-peer over WebRTC (Trystero), no game server. The URL hash is the room: share the page link and
+everyone who opens it joins the same match (use **Copy invite link** on the start screen).
+
+- Needs a secure context (https, or `localhost` while developing). Plain `http://` on a LAN IP won't connect.
+- Players behind strict NAT need a TURN relay: copy `.env.example` to `.env.local` and fill in `VITE_TURN_*`.
+- Two tabs on one machine work for testing (e.g. two Safari windows on `http://localhost:5173/#test`).
+
+## Accounts
+
+Login is optional: **Quick play** works without an account. Guests earn coins (+1 per snowball hit on another
+player) that stay in their browser. **Log in to save progress** (Auth0) stores coins in a small SQLite-backed API in
+`server/`, and the first login carries the guest coins over.
+
+To enable it, fill in `.env.local` from `.env.example` and run the API (`cd server && npm install && npm run dev`).
+Without those settings, the login button stays hidden. Setup, including the Auth0 dashboard steps and homelab
+deploy, is in [docs/AUTH.md](docs/AUTH.md).
+
+## Controls
+
+WASD move · Space jump (hold to bunny hop) · double-tap a direction or Shift to dodge (also off walls) ·
+C crouch / slide · click to throw · Esc releases the mouse
+
+Touch (phones and tablets, landscape): left thumb moves (floating stick) · drag on the right half to look ·
+Fire (hold to keep throwing, drag to aim) · Jump (hold to bunny hop) · Dodge (the way you move) ·
+Crouch (tap to toggle, hold to slide) · ❚❚ pauses
 
 ## Stack
 
 - Three.js
+- Rapier (WASM collision)
+- Trystero (WebRTC peer-to-peer)
 - TypeScript
 - Vite
+- Vitest
+- Auth0 (optional login) + a Node/Hono/SQLite coins API
 
 ## Ideas / roadmap
 

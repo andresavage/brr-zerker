@@ -1,10 +1,8 @@
-// Fur trappers: long fur coats with huge collars, cuffs and hems.
-// One builder; each crew member has their own face, hair and build.
-
 import * as THREE from 'three';
 import type { Skin } from '../../content/characters';
-import { furRing, lumpy, mat, part, sternEyes, type Built } from './parts';
+import { GEO, LUMPS, SHAPES, furRing, limb, pair, part, rig, rigScarf, sternEyes, tint, type Built } from './parts';
 
+/** What makes each fur trapper look different. */
 export interface TrapperLook {
   tone: string; // skin
   hair: string;
@@ -20,72 +18,64 @@ export const TRAPPERS = {
   ridge: { tone: '#5c3a26', hair: '#100b08', cut: 'bun', beard: 'short', bulk: 0.94 },
 } satisfies Record<string, TrapperLook>;
 
-export function buildTrapper(s: Skin, look: TrapperLook): Built {
-  const g = new THREE.Group();
-  const coat = mat(s.body, { rough: 0.9 });
-  const skin = mat(look.tone, { rough: 0.7 });
-  const hair = mat(look.hair, { rough: 1, flat: true });
-  const boots = mat(s.accent, { rough: 0.8 });
+/** Fur trapper in a long fur coat with a huge collar, fur cuffs and hem. ~1.85 m tall. */
+export function createTrapper(color: number, s: Skin, look: TrapperLook): Built {
+  const model = new THREE.Group();
+  const g = rig(model, 0.88);
+  const coat = tint(s.body);
+  const fur = tint(s.fur);
+  const skin = tint(look.tone);
+  const hair = tint(look.hair);
   const b = look.bulk;
 
-  for (const side of [-1, 1]) {
-    part(g, new THREE.BoxGeometry(0.26, 0.22, 0.42), boots, { pos: [side * 0.19, 0.11, 0.05] });
-    part(g, new THREE.CapsuleGeometry(0.13, 0.36, 6, 10), mat('#2c313b'), { pos: [side * 0.19, 0.48, 0] });
-    // Arms in coat sleeves, fur cuffs, bare hands
-    part(g, new THREE.CapsuleGeometry(0.15 * b, 0.52, 6, 12), coat, { pos: [side * 0.56 * b, 1.2, 0.02], rot: [0.1, 0, side * 0.2] });
-    part(g, lumpy(0.15, 1, 0.3, 40 + side), mat(s.fur, { flat: true, rough: 1 }), {
-      pos: [side * 0.63 * b, 0.87, 0.05],
-      scale: [1.3, 0.75, 1.3],
-    });
-    part(g, new THREE.SphereGeometry(0.1, 12, 10), skin, { pos: [side * 0.65 * b, 0.75, 0.06] });
-    part(g, new THREE.SphereGeometry(0.055, 8, 6), skin, { pos: [side * 0.24, 1.86, 0.01] });
-  }
+  pair((side) => {
+    const leg = limb(g, [side * 0.19, 0.68, 0], { axis: 'x', amount: 0.5 * side });
+    part(leg, GEO.sphere, tint('#2c313b'), [0, -0.22, 0], [0.13, 0.3, 0.13]);
+    part(leg, GEO.box, tint(s.accent), [0, -0.57, 0.05], [0.26, 0.22, 0.42]);
 
-  // Long coat, flaring to the knees, shirt showing at the front
-  part(g, new THREE.CylinderGeometry(0.42 * b, 0.62 * b, 1.15, 24), coat, { pos: [0, 1.02, 0] });
-  part(g, new THREE.BoxGeometry(0.2, 0.7, 0.04), mat(s.belly), { pos: [0, 1.22, 0.46 * b + 0.01], rot: [-0.17, 0, 0] });
-  furRing(g, { y: 0.48, radius: 0.62 * b, count: 18, size: 0.12, color: s.fur, seed: 51, squash: 0.85 });
-  for (const side of [-1, 1]) {
+    // Coat sleeves, fur cuffs, bare hands
+    const arm = limb(g, [side * 0.5 * b, 1.5, 0.02], { axis: 'x', amount: -0.45 * side });
+    part(arm, GEO.sphere, coat, [side * 0.06, -0.3, 0], [0.15 * b, 0.4, 0.15 * b], [0, 0, side * 0.2]);
+    part(arm, LUMPS.fur[side > 0 ? 0 : 1], fur, [side * 0.12, -0.63, 0.03], [0.2, 0.11, 0.2]);
+    part(arm, GEO.ball, skin, [side * 0.14, -0.74, 0.04], 0.1);
+
+    part(g, GEO.ball, skin, [side * 0.24, 1.86, 0.01], 0.055);
+  });
+
+  // Long coat flaring to the knees, shirt showing down the front
+  part(g, SHAPES.coat, coat, [0, 1.02, 0], [0.62 * b, 1.15, 0.62 * b]);
+  part(g, GEO.box, tint(s.belly), [0, 1.22, 0.47 * b], [0.2, 0.7, 0.04], [-0.17, 0, 0]);
+  furRing(g, { y: 0.48, radius: 0.62 * b, count: 18, size: 0.12, material: fur, seed: 51, squash: 0.85 });
+  pair((side) => {
     for (let y = 0.6; y < 1.45; y += 0.14) {
       const r = (0.62 - ((y - 0.45) / 1.15) * 0.2) * b;
-      part(g, lumpy(0.085, 0, 0.35, y * 100 + side), mat(s.fur, { flat: true, rough: 1 }), {
-        pos: [side * 0.14, y, r * 0.96],
-      });
+      part(g, LUMPS.fur[Math.round(y * 10) % 5], fur, [side * 0.14, y, r * 0.96], 0.085);
     }
-  }
+  });
 
   // The collar: two big layers of fur up to the jaw
-  furRing(g, { y: 1.64, radius: 0.36 * b, count: 16, size: 0.2, color: s.fur, seed: 52, squash: 0.85 });
-  furRing(g, { y: 1.5, radius: 0.5 * b, count: 18, size: 0.19, color: s.fur, seed: 53, squash: 0.85 });
+  furRing(g, { y: 1.5, radius: 0.4 * b, count: 16, size: 0.17, material: fur, seed: 52, squash: 0.8 });
+  furRing(g, { y: 1.38, radius: 0.52 * b, count: 18, size: 0.18, material: fur, seed: 53, squash: 0.85 });
 
-  // Head
-  part(g, new THREE.SphereGeometry(0.25, 24, 18), skin, { pos: [0, 1.86, 0.03], scale: [0.95, 1.06, 1] });
-  part(g, new THREE.SphereGeometry(0.05, 10, 8), skin, { pos: [0, 1.84, 0.27], scale: [1, 1.1, 1] });
-  sternEyes(g, { y: 1.9, z: 0.24, spread: 0.09, r: 0.028, eye: '#0c0a09', brow: look.hair });
-  if (look.shades) {
-    part(g, new THREE.BoxGeometry(0.4, 0.075, 0.04), mat('#0b0b0d', { rough: 0.15, metal: 0.5 }), { pos: [0, 1.9, 0.265] });
-  }
-  hairCut(g, look, hair);
-  beard(g, look, hair);
+  // Head and face
+  part(g, GEO.sphere, skin, [0, 1.86, 0.03], [0.24, 0.265, 0.25]);
+  part(g, GEO.ball, skin, [0, 1.84, 0.27], [0.05, 0.055, 0.05]);
+  sternEyes(g, { y: 1.9, z: 0.24, spread: 0.09, r: 0.028, brow: hair });
+  if (look.shades) part(g, GEO.box, tint('#0b0b0d'), [0, 1.9, 0.265], [0.4, 0.075, 0.04]);
 
+  part(g, SHAPES.dome, hair, [0, 1.88, 0.01], 0.262, [-0.2, 0, 0]);
+  if (look.cut === 'swept') part(g, LUMPS.snow[0], hair, [0, 2.1, 0.12], [0.18, 0.08, 0.13]);
+  if (look.cut === 'bun') part(g, LUMPS.snow[1], hair, [0, 2.04, -0.22], 0.1);
+  if (look.beard === 'full') part(g, LUMPS.snow[2], hair, [0, 1.72, 0.12], [0.23, 0.19, 0.17]);
+  if (look.beard === 'short') part(g, LUMPS.snow[2], hair, [0, 1.74, 0.1], [0.2, 0.11, 0.15]);
+  if (look.beard === 'goatee') part(g, LUMPS.snow[0], hair, [0, 1.68, 0.22], [0.07, 0.1, 0.056]);
+
+  // Player-colour scarf at the throat, just above the collar
+  rigScarf(g, color, 1.6, 0.37, 0.35, 0.42);
   return {
-    root: g,
+    model,
+    rig: g,
     head: { pos: [0, 2.12, 0.03], w: 0.56 },
-    neck: { pos: [0, 1.4, 0.18], w: 0.8 * b },
+    chest: { pos: [0, 1.24, 0.14], w: 0.86 * b },
   };
-}
-
-function hairCut(g: THREE.Group, look: TrapperLook, hair: THREE.Material) {
-  part(g, new THREE.SphereGeometry(0.262, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2.1), hair, {
-    pos: [0, 1.88, 0.01],
-    rot: [-0.2, 0, 0],
-  });
-  if (look.cut === 'swept') part(g, lumpy(0.13, 1, 0.2, 61), hair, { pos: [0, 2.1, 0.12], scale: [1.4, 0.6, 1] });
-  if (look.cut === 'bun') part(g, lumpy(0.1, 1, 0.15, 62), hair, { pos: [0, 2.04, -0.22] });
-}
-
-function beard(g: THREE.Group, look: TrapperLook, hair: THREE.Material) {
-  if (look.beard === 'full') part(g, lumpy(0.2, 1, 0.18, 71), hair, { pos: [0, 1.72, 0.12], scale: [1.15, 0.95, 0.85] });
-  if (look.beard === 'short') part(g, lumpy(0.18, 1, 0.08, 72), hair, { pos: [0, 1.74, 0.1], scale: [1.1, 0.6, 0.85] });
-  if (look.beard === 'goatee') part(g, lumpy(0.07, 1, 0.2, 73), hair, { pos: [0, 1.68, 0.22], scale: [1, 1.4, 0.8] });
 }

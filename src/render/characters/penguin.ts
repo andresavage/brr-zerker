@@ -1,36 +1,32 @@
-// Penguin: a scrappy raider. Fur-pelt collar, snowball bandolier, crest plumes.
-
 import * as THREE from 'three';
 import type { Skin } from '../../content/characters';
-import { furRing, mat, part, sternEyes, type Built } from './parts';
+import { GEO, MAT, SHAPES, furRing, limb, pair, part, rig, rigScarf, sternEyes, tint, type Built } from './parts';
 
 const LEATHER = '#4a3020';
 
-export function buildPenguin(s: Skin): Built {
-  const g = new THREE.Group();
-  const body = mat(s.body, { rough: 0.6 });
-  const accent = mat(s.accent);
+/** Scrappy raider penguin: fur-pelt collar, snowball bandolier, swept-back crest plumes. ~1.45 m tall. */
+export function createPenguin(color: number, s: Skin): Built {
+  const model = new THREE.Group();
+  const g = rig(model, 0.95);
+  const body = tint(s.body);
+  const accent = tint(s.accent);
 
-  for (const side of [-1, 1]) {
-    part(g, new THREE.SphereGeometry(0.16, 12, 8), accent, { pos: [side * 0.18, 0.05, 0.12], scale: [1, 0.4, 1.6] });
-    // Flippers, held out and ready
-    part(g, new THREE.SphereGeometry(0.17, 12, 10), body, {
-      pos: [side * 0.55, 0.78, 0.02],
-      rot: [0, 0, side * 0.5],
-      scale: [0.4, 1.5, 0.85],
-    });
+  part(g, GEO.sphere, body, [0, 0.78, 0], [0.525, 0.75, 0.475]);
+  part(g, GEO.sphere, tint(s.belly), [0, 0.7, 0.17], [0.4, 0.56, 0.3]);
+  sternEyes(g, { y: 1.26, z: 0.42, spread: 0.14, r: 0.04, brow: body, whites: true });
+  part(g, GEO.cone, accent, [0, 1.14, 0.52], [0.1, 0.3, 0.06], [Math.PI / 2, 0, 0]);
+
+  pair((side) => {
     // Crest plumes swept back from the brows
-    part(g, new THREE.ConeGeometry(0.045, 0.32, 6), accent, {
-      pos: [side * 0.24, 1.38, 0.14],
-      rot: [-1.15, 0, side * -0.55],
-    });
-  }
+    part(g, GEO.cone, accent, [side * 0.24, 1.38, 0.14], [0.045, 0.32, 0.045], [-1.15, 0, side * -0.55]);
 
-  part(g, new THREE.SphereGeometry(0.5, 28, 20), body, { pos: [0, 0.78, 0], scale: [1.05, 1.5, 0.95] });
-  part(g, new THREE.SphereGeometry(0.4, 24, 16), mat(s.belly), { pos: [0, 0.7, 0.17], scale: [1, 1.4, 0.75] });
+    // Flippers held out, flapping as it runs
+    const flipper = limb(g, [side * 0.48, 1.02, 0.02], { axis: 'z', amount: 0.35 * side });
+    part(flipper, GEO.sphere, body, [side * 0.08, -0.24, 0], [0.068, 0.255, 0.145], [0, 0, side * 0.5]);
 
-  sternEyes(g, { y: 1.26, z: 0.4, spread: 0.14, r: 0.04, eye: '#111', brow: s.body, white: true });
-  part(g, new THREE.ConeGeometry(0.085, 0.3, 8), accent, { pos: [0, 1.14, 0.52], rot: [Math.PI / 2, 0, 0], scale: [1.2, 1, 0.7] });
+    const foot = limb(g, [side * 0.18, 0.22, 0], { axis: 'x', amount: 0.45 * side });
+    part(foot, GEO.sphere, accent, [0, -0.17, 0.12], [0.16, 0.064, 0.256]);
+  });
 
   // Bandolier across the chest with spare snowballs
   const sash = new THREE.Group();
@@ -38,20 +34,14 @@ export function buildPenguin(s: Skin): Built {
   sash.rotation.z = 0.55;
   sash.scale.set(1.04, 1, 0.94);
   g.add(sash);
-  part(sash, new THREE.TorusGeometry(0.5, 0.035, 8, 32), mat(LEATHER), { rot: [Math.PI / 2, 0, 0] });
-  for (const t of [-0.45, 0, 0.45]) {
-    part(sash, new THREE.SphereGeometry(0.065, 10, 8), mat('#f7fbff', { rough: 0.95 }), {
-      pos: [Math.sin(t) * 0.55, 0, Math.cos(t) * 0.55],
-    });
-  }
+  part(sash, SHAPES.strap, tint(LEATHER), [0, 0, 0], [0.5, 0.5, 0.5], [Math.PI / 2, 0, 0]);
+  for (const t of [-0.45, 0, 0.45]) part(sash, GEO.ball, MAT.snow, [Math.sin(t) * 0.55, 0, Math.cos(t) * 0.55], 0.065);
 
-  // Heavy fur pelt round the neck
-  furRing(g, { y: 1.02, radius: 0.5, count: 14, size: 0.14, color: s.fur, seed: 11, squash: 0.8 });
-  furRing(g, { y: 0.93, radius: 0.55, count: 12, size: 0.12, color: s.fur, seed: 12, squash: 0.8 });
+  // Heavy fur pelt round the shoulders
+  const fur = tint(s.fur);
+  furRing(g, { y: 0.88, radius: 0.56, count: 14, size: 0.13, material: fur, seed: 11, squash: 0.8 });
+  furRing(g, { y: 0.79, radius: 0.58, count: 12, size: 0.11, material: fur, seed: 12, squash: 0.8 });
 
-  return {
-    root: g,
-    head: { pos: [0, 1.5, 0], w: 0.66 },
-    neck: { pos: [0, 0.98, 0.04], w: 1.08 },
-  };
+  rigScarf(g, color, 0.98, 0.52, 0.47, 0.28);
+  return { model, rig: g, head: { pos: [0, 1.5, 0], w: 0.66 }, chest: { pos: [0, 0.8, 0.08], w: 1.08 } };
 }

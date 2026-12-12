@@ -1,72 +1,271 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import './style.css';
-import { createWorld } from './world';
-import { Snowballs } from './snowballs';
-import { createMenus } from './ui/menus';
+import { account } from './account'; // [account] first: restores the #room hash after an Auth0 redirect
+import { iglooYard } from './content/maps/iglooYard';
+import type { InputDevice } from './input/device';
+import { KeyboardMouse } from './input/keyboardMouse';
+import { isTouchDevice, TouchControls } from './input/touch';
+import { decodeState, encodeState } from './net/protocol';
+import { RemotePlayer } from './net/remotePlayer';
+import { Session } from './net/session';
+import { buildArenaView } from './render/arenaView';
+import { PlayerView } from './render/playerView';
+import { createSky } from './render/sky';
+import { SnowballView } from './render/snowballView';
+import { Arena } from './sim/arena';
+import { COMBAT, Combat } from './sim/combat';
+import { parseOutfit } from './content/cosmetics';
+import { parseCharacterKind } from './sim/characters';
+import { TICK } from './sim/constants';
+import { Player } from './sim/player';
+import { Snowballs } from './sim/snowballs';
+import { CharacterSelect } from './ui/characterSelect';
+import { Hud } from './ui/hud';
+import { playerColor, playerName, roomFromUrl } from './ui/identity';
+
+const HORIZONTAL_FOV = 100;
+const MAX_FRAME_TIME = 0.25;
+/** Send movement every other tick (30 Hz). */
+const STATE_SEND_INTERVAL = 2;
+
+await RAPIER.init();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 document.querySelector('#app')!.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 500);
-const PLAY_CAMERA = new THREE.Vector3(0, 4, 14);
-camera.position.copy(PLAY_CAMERA);
-camera.lookAt(0, 1, 0);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 300);
+camera.rotation.order = 'YXZ';
 
-const world = createWorld(scene);
-const snowballs = new Snowballs(scene);
+const sky = createSky(scene);
+scene.add(buildArenaView(iglooYard));
+const snowballView = new SnowballView(scene);
 
-const hint = document.querySelector<HTMLElement>('#hint')!;
-hint.hidden = true;
+const arena = new Arena(iglooYard);
+const randomSpawn = () => iglooYard.spawns[Math.floor(Math.random() * iglooYard.spawns.length)];
+const player = new Player(arena, randomSpawn());
+const snowballs = new Snowballs(arena);
+const combat = new Combat();
 
-const menus = createMenus({
-  onPlay() {
-    camera.position.copy(PLAY_CAMERA);
-    camera.lookAt(0, 1, 0);
-    hint.hidden = false;
+const hud = new Hud();
+account.init(); // [account] coin counter + optional login (hidden without VITE_AUTH0_* config)
+// Input device: on-screen touch controls on phones and tablets, keyboard + mouse everywhere else
+const input: InputDevice = isTouchDevice() ? new TouchControls(renderer.domElement) : new KeyboardMouse(renderer.domElement);
+input.yaw = player.yaw;
+input.onActiveChange = (active) => hud.setLocked(active);
+
+// Multiplayer: everyone with the same link joins the same peer-to-peer room
+const name = playerName();
+const roomId = roomFromUrl();
+hud.showRoom(roomId, location.href);
+const characterSelect = new CharacterSelect(document.querySelector('#character-select')!);
+
+const remotes = new Map<string, { remote: RemotePlayer; view: PlayerView }>();
+const colliderOwners = new Map<number, string>();
+/** Freezes per player, counted by every client from freeze events. The local player is keyed 'me'. */
+const scores = new Map<string, number>([['me', 0]]);
+
+function addFreeze(byPeerId: string) {
+  const key = byPeerId === session.selfId ? 'me' : byPeerId;
+  scores.set(key, (scores.get(key) ?? 0) + 1);
+  showScores();
+}
+
+function showScores() {
+  const rows = [...scores].map(([key, score]) => ({
+    name: key === 'me' ? name : (remotes.get(key)?.remote.name ?? 'Someone'),
+    score,
+    me: key === 'me',
+  }));
+  hud.setScores(rows.sort((a, b) => b.score - a.score));
+}
+/** Peers whose first hello we've seen; later hellos are character changes. */
+const greeted = new Set<string>();
+
+function remoteFor(peerId: string) {
+  let entry = remotes.get(peerId);
+  if (!entry) {
+    const remote = new RemotePlayer(peerId, 'Player', arena);
+    const view = new PlayerView(remote.name, playerColor(peerId), 'snowman');
+    scene.add(view.group);
+    colliderOwners.set(remote.collider.handle, peerId);
+    remotes.set(peerId, (entry = { remote, view }));
+  }
+  return entry;
+}
+
+const nameOf = (peerId: string) => (peerId === session.selfId ? 'you' : (remotes.get(peerId)?.remote.name ?? 'Someone'));
+
+const session = new Session(
+  roomId,
+  { name, character: characterSelect.kind, outfit: characterSelect.outfit },
+  {
+    onPeerJoin(peerId) {
+      remoteFor(peerId);
+      hud.setPlayerCount(remotes.size + 1);
+    },
+    onPeerLeave(peerId) {
+      const entry = remotes.get(peerId);
+      if (!entry) return;
+      hud.feed(`${entry.remote.name} left`);
+      scene.remove(entry.view.group);
+      colliderOwners.delete(entry.remote.collider.handle);
+      entry.remote.dispose(arena);
+      for (const ball of snowballs.active) if (ball.owner === entry.remote.collider) ball.owner = null;
+      remotes.delete(peerId);
+      scores.delete(peerId);
+      showScores();
+      greeted.delete(peerId);
+      hud.setPlayerCount(remotes.size + 1);
+    },
+    onHello(peerId, hello) {
+      const { remote, view } = remoteFor(peerId);
+      remote.name = hello.name.slice(0, 20);
+      view.setName(remote.name);
+      hud.feed(`${remote.name} joined`);
+      if (!scores.has(peerId)) scores.set(peerId, 0);
+      showScores();
+      const character = parseCharacterKind(hello.character);
+      view.setCharacter(character, parseOutfit(character, hello.outfit));
+      if (!greeted.has(peerId)) hud.feed(`${remote.name} joined`);
+      greeted.add(peerId);
+    },
+    onState(peerId, data) {
+      const state = decodeState(data);
+      if (state) remoteFor(peerId).remote.receive(state, performance.now());
+    },
+    onThrow(peerId, event) {
+      const owner = remotes.get(peerId)?.remote.collider ?? null;
+      snowballs.throw(new THREE.Vector3(...event.origin), new THREE.Vector3(...event.aim), owner, false);
+    },
+    onHit(peerId, event) {
+      if (event.target !== session.selfId) return;
+      const result = combat.takeHit(COMBAT.snowballDamage);
+      if (result === 'ignored') return;
+      hud.hurt();
+      player.knockback(new THREE.Vector3(...event.direction), COMBAT.knockbackSpeed, COMBAT.knockbackLift);
+      hud.setHealth(combat.health);
+      if (result === 'frozen') {
+        session.sendFreeze({ by: peerId });
+        addFreeze(peerId);
+        hud.feed(`${nameOf(peerId)} froze you!`);
+        hud.showFrozen(nameOf(peerId));
+      }
+    },
+    onFreeze(peerId, event) {
+      addFreeze(event.by);
+      const by = event.by === session.selfId ? 'You' : nameOf(event.by);
+      hud.feed(`${by} froze ${nameOf(peerId)}`);
+    },
   },
-});
+);
 
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
+hud.setHealth(combat.health);
+showScores();
+characterSelect.onChange = (character, outfit) => session.sendHello({ name, character, outfit });
 
-renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (menus.open) return;
-  pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
-  raycaster.setFromCamera(pointer, camera);
-  snowballs.throw(camera.position, raycaster.ray.direction);
-});
+// Lets automated browser tests inspect the multiplayer state; stripped from production builds
+if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat } });
 
-window.addEventListener('resize', () => {
+function fitToWindow() {
   camera.aspect = window.innerWidth / window.innerHeight;
+  // Keep the horizontal FOV fixed, as arena shooters do, so wider screens see more instead of zooming in
+  const halfWidth = Math.tan(THREE.MathUtils.degToRad(HORIZONTAL_FOV) / 2);
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfWidth / camera.aspect));
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-});
+}
+fitToWindow();
+window.addEventListener('resize', fitToWindow);
+
+const eye = player.eye(new THREE.Vector3());
+const previousEye = eye.clone();
+const aim = new THREE.Vector3();
+let hits = 0;
+let tickCount = 0;
+
+function aimDirection(yaw: number, pitch: number) {
+  const cos = Math.cos(pitch);
+  return aim.set(-Math.sin(yaw) * cos, Math.sin(pitch), -Math.cos(yaw) * cos);
+}
 
 const timer = new THREE.Timer();
 timer.connect(document);
-
-// Slow orbit behind the start screen
-const ORBIT_RADIUS = 16;
-const ORBIT_SPEED = 0.08; // rad/s
-let orbitAngle = 0;
+let accumulator = 0;
 
 renderer.setAnimationLoop((time) => {
   timer.update(time);
-  // Clamp so a backgrounded tab doesn't teleport everything on return
-  const dt = Math.min(timer.getDelta(), 0.05);
+  const frameTime = Math.min(timer.getDelta(), MAX_FRAME_TIME);
 
-  if (menus.open) {
-    hint.hidden = true;
-    orbitAngle += ORBIT_SPEED * dt;
-    camera.position.set(Math.sin(orbitAngle) * ORBIT_RADIUS, 5, Math.cos(orbitAngle) * ORBIT_RADIUS);
-    camera.lookAt(0, 1.5, 0);
+  // Fixed-rate simulation, decoupled from the display's frame rate
+  accumulator += frameTime;
+  while (accumulator >= TICK) {
+    const now = performance.now();
+    for (const { remote } of remotes.values()) remote.sample(now);
+
+    // Frozen players can still look around, but can't move or throw
+    const sampled = input.sample();
+    const frame = combat.frozen
+      ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false }
+      : sampled;
+    if (combat.tick(TICK)) {
+      player.respawn(randomSpawn());
+      input.yaw = player.yaw;
+      input.pitch = 0;
+      player.eye(eye);
+      hud.setHealth(combat.health);
+      hud.hideFrozen();
+    }
+    previousEye.copy(eye);
+    player.tick(frame, TICK);
+    player.eye(eye);
+    if (frame.fire) {
+      combat.onFire();
+      aimDirection(frame.yaw, frame.pitch);
+      snowballs.throw(eye, aim, player.collider, true);
+      session.sendThrow({ origin: [eye.x, eye.y, eye.z], aim: [aim.x, aim.y, aim.z] });
+    }
+    snowballs.tick(TICK, (ball, collider) => {
+      const target = colliderOwners.get(collider.handle);
+      if (!ball.mine || !target || remotes.get(target)?.remote.frozen) return;
+      const { x, y, z } = ball.velocity;
+      session.sendHit({ target, direction: [x, y, z] });
+      hud.hitConfirmed(++hits);
+      account.awardCoins(1, 'snowball-hit'); // [account] +1 coin per hit on another player
+    });
+    arena.step();
+
+    if (++tickCount % STATE_SEND_INTERVAL === 0) {
+      session.sendState(
+        encodeState(
+          now,
+          player.position,
+          player.velocity,
+          player.yaw,
+          player.pitch,
+          player.crouching,
+          combat.frozen,
+          combat.health,
+        ),
+      );
+    }
+    accumulator -= TICK;
   }
 
-  world.update(dt);
-  snowballs.update(dt);
+  const alpha = accumulator / TICK;
+  camera.position.lerpVectors(previousEye, eye, alpha);
+  // Look uses the latest mouse input rather than the last tick, so aiming never lags
+  camera.rotation.set(input.pitch, input.yaw, 0);
+  const now = performance.now();
+  for (const { remote, view } of remotes.values()) {
+    remote.sample(now);
+    view.update(remote);
+  }
+  sky.update(frameTime);
+  snowballView.sync(snowballs.active, alpha * TICK);
+  hud.update(frameTime, Math.hypot(player.velocity.x, player.velocity.z));
   renderer.render(scene, camera);
 });

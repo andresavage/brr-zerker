@@ -2,12 +2,34 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>Brr-zerker</title>
   </head>
   <body>
     <div id="app"></div>
-    <div id="hint">Click to throw</div>
+    <div id="hud">
+      <div id="vignette"></div>
+      <div id="crosshair"></div>
+      <div id="feed"></div>
+      <div id="hits"></div>
+      <div id="health" data-value="100"><div id="health-fill"></div></div>
+      <div id="scoreboard"></div>
+      <div id="frozen" hidden></div>
+      <div id="speed">0.0 m/s</div>
+      <div id="fps"></div>
+    </div>
+    <div id="overlay">
+      <h1>Brr-zerker</h1>
+      <p class="cta">Click to quick play</p>
+      <div id="character-select"></div>
+      <p class="room">Room <strong id="room-id"></strong> · <span id="player-count"></span></p>
+      <button id="invite" type="button">Copy invite link</button>
+      <p class="keys">
+        WASD move · Space jump (hold to bunny hop) · Double-tap a direction or Shift to dodge ·
+        C crouch / slide · Click to throw · Esc releases the mouse
+      </p>
+    </div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

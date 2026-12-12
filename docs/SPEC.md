@@ -18,10 +18,11 @@
 - **Visuals:** Doesn't need to look amazing. **Performance in the browser comes first.**
 - **Controls:** On-screen buttons for touch devices (mobile/tablet), plus desktop
 - **Multiplayer:** Party-game style over the internet. **Players are trusted.** Peer-to-peer WebRTC via Trystero, no game server (see §15.1)
-- **Relay:** Self-hosted TURN relay on the lmartins18.com infrastructure for players who can't connect directly
+- **Relay:** Optional TURN relay for players who can't connect directly. Configured by env; none deployed yet (lmartins18.com has no TURN server; options in §15.1)
 - **Physics:** Own Quake-style movement code, with **Rapier** for collision
 - **Camera:** First-person
 - **Build order:** Physics/movement first, then multiplayer
+- **Accounts:** Optional **Auth0** login; guests can always quick-play. Coins are saved by a small **SQLite** API (see §15.2, [AUTH.md](AUTH.md))
 
 ---
 
@@ -172,7 +173,10 @@ Built from low-poly modular pieces (glTF). Collision uses simplified meshes.
 - **Challenges:** daily and weekly (e.g. "Freeze 10 players while sliding").
 - **Achievements** unlock specific items (e.g. 100 freezes as Penguin → Golden Beak).
 - **Weapons:** the proposal is that all weapons are available in every match for fairness. Unlocks are **weapon skins**, not stronger weapons. *(See open questions.)*
-- **Save data:** stored locally (localStorage, versioned) for the MVP. Accounts come later.
+- **Save data / accounts (decided, first cut):** login is **optional**. Guests quick-play and earn coins kept in
+  localStorage, marked "not saved". **Log in to save progress** uses **Auth0**, and coins are then stored server-side
+  (§15.2). The first login carries guest coins over once (up to 500). For now coins are earned at +1 per snowball
+  hit on another player. They are the first step toward Snowflakes; XP, levels and unlocks still come later.
 
 ---
 
@@ -209,7 +213,7 @@ All devices map to the same **actions**, so game code never reads raw keys.
 | Look | Mouse |
 | Jump | Space |
 | Dodge | Double-tap direction, or Shift + direction |
-| Crouch / slide | Ctrl or C |
+| Crouch / slide | C (not Ctrl: Ctrl+W closes the browser tab) |
 | Primary / alt fire | Left / right mouse |
 | Ability | E |
 | Weapons | 1–6, mouse wheel, Q = last weapon |
@@ -289,7 +293,7 @@ The HUD and menus are an HTML/CSS overlay on top of the canvas: cheap, crisp at 
   docs/
   ```
 - **Tooling:** ESLint + Prettier, Vitest for `sim/`, GitHub Actions CI (typecheck, test, build).
-- **Hosting:** static hosting (TBD). No game server needed.
+- **Hosting:** static hosting (TBD). No game server needed; the only backend is the small accounts API (§15.2).
 
 ### 15.1 Multiplayer (peer-to-peer)
 
@@ -306,7 +310,23 @@ Players are trusted, so the design favors simplicity and low latency over cheat 
   - One player is the **host**: score, pickups, timer, bots, match start/end. If the host leaves, the next player (lowest peer ID) takes over.
 - **Other players' movement:** rendered ~100 ms in the past and interpolated between updates, so it looks smooth.
 - **Joining:** the host creates a room; others join via a link or room code.
-- **NAT fallback:** a self-hosted **TURN relay** on the lmartins18.com infra for players who can't connect directly. Credentials come from `.env.local` (gitignored), never committed.
+- **NAT fallback:** an optional **TURN relay** for players who can't connect directly, set with `VITE_TURN_*` in `.env.local` (gitignored). None is deployed yet: lmartins18.com has no TURN server, and its Cloudflare Tunnel can't carry TURN traffic. Options: a hosted TURN service (e.g. Cloudflare TURN, which needs a tiny server-side credential endpoint) or coturn on the homelab with port forwarding and a DNS-only `turn.` record.
+
+### 15.2 Accounts & coins (decided)
+
+Setup and deploy steps: [AUTH.md](AUTH.md).
+
+- **Login:** Auth0 Universal Login via `@auth0/auth0-spa-js` (redirect flow, PKCE). Tokens are cached in
+  localStorage with **rotating refresh tokens**, because Safari's ITP blocks iframe silent auth. The `#room` hash
+  survives the redirect. The SDK is lazy-loaded, and the login UI is hidden unless `VITE_AUTH0_*` and `VITE_API_URL` are set.
+- **Coins API:** `server/` is a small Node service (Hono, built-in `node:sqlite`, `jose` to verify Auth0 access
+  tokens against the tenant's JWKS). Tables are `users` (Auth0 `sub`, display name, coins, timestamps) and
+  `coin_events` (audit trail). Endpoints: `GET /health`, `GET /me`, `POST /coins`, `GET /leaderboard`.
+- **Trust model:** players are trusted (as in §15.1), and the API only guards against client bugs. It allows 1–10
+  coins per request, 200 per user per minute, and a single guest-coin claim of up to 500.
+- **Client hook:** game code calls `account.awardCoins(1, 'snowball-hit')`. Awards are batched and flushed every 2 s.
+- **Hosting:** Docker container on the homelab (Komodo stack), exposed through the Cloudflare Tunnel as
+  `brr-zerker-api.lmartins18.com`. The SQLite file lives on a Docker volume.
 
 ---
 
@@ -345,9 +365,9 @@ Real-money purchases, voice chat, map editor, ranked matchmaking, anti-cheat, de
 2. **Character stats:** small stat differences (as proposed), or identical stats with only abilities differing?
 3. **Weapons as unlockables:** skins only (as proposed), or unlock actual new weapons through progression?
 4. **Monetization:** none / earned-only (as proposed), or optional purchases later?
-5. **Accounts:** is local saving fine for now, or are logins and cloud saves needed early?
+5. ~~**Accounts:** is local saving fine for now, or are logins and cloud saves needed early?~~ Resolved: optional Auth0 login plus a SQLite coins API (§9, §15.2).
 6. **Audience / tone:** family-friendly ("freeze", no gore), as assumed?
 7. **Hosting:** where should it be deployed (GitHub Pages, Netlify, Cloudflare Pages, itch.io)?
 8. **Touch vs mouse:** should touch players get aim assist when playing against mouse players?
 
-**Resolved:** multiplayer approach (P2P, trusted players; §15.1), camera (first-person), build order (physics, then multiplayer).
+**Resolved:** multiplayer approach (P2P, trusted players; §15.1), camera (first-person), build order (physics, then multiplayer), accounts (optional Auth0 login + SQLite coins API; §15.2).
