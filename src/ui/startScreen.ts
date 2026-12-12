@@ -3,8 +3,10 @@ import { createOverlay, type Overlay } from './overlay';
 import { NAME_MAX, loadName, randomName, saveName } from './playerName';
 
 export interface StartScreenOptions {
-  /** Play pressed: go to character select. */
+  /** Play (Quick match) pressed: go to character select. */
   onPlay(name: string): void;
+  /** Matches pressed: browse live matches. */
+  onMatches?(name: string): void;
   /** Locker pressed: customize, then come back. */
   onLocker(): void;
   /** Party pressed: share the room link with friends. */
@@ -27,7 +29,8 @@ const HTML = `
         </span>
       </label>
 
-      <button type="submit" class="ui-btn ui-btn-primary">Play</button>
+      <button type="submit" class="ui-btn ui-btn-primary">Quick match</button>
+      <button type="button" class="ui-btn" data-action="matches">Matches</button>
 
       <div class="start-secondary">
         <button type="button" class="ui-btn" data-action="party">Invite</button>
@@ -39,7 +42,12 @@ const HTML = `
   <p class="start-footer">Press <kbd>Enter</kbd> to play · <kbd>Esc</kbd> returns here</p>
 `;
 
-export function createStartScreen(opts: StartScreenOptions): Overlay {
+export interface StartScreen extends Overlay {
+  /** The primary button reads Quick match before joining, and Play once in a match (or with an invite link). */
+  setPlayLabel(label: string): void;
+}
+
+export function createStartScreen(opts: StartScreenOptions): StartScreen {
   const overlay = createOverlay('start-screen', HTML, true);
   const { el } = overlay;
   const form = el.querySelector<HTMLFormElement>('.start-form')!;
@@ -58,13 +66,18 @@ export function createStartScreen(opts: StartScreenOptions): Overlay {
   const party = el.querySelector<HTMLButtonElement>('[data-action="party"]')!;
   party.addEventListener('click', () => opts.onParty?.(party));
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
+  const chosenName = () => {
     const name = input.value.trim().slice(0, NAME_MAX) || randomName();
     input.value = name;
     saveName(name);
-    opts.onPlay(name);
+    return name;
+  };
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    opts.onPlay(chosenName());
   });
+  el.querySelector('[data-action="matches"]')!.addEventListener('click', () => opts.onMatches?.(chosenName()));
 
   return {
     el,
@@ -76,5 +89,8 @@ export function createStartScreen(opts: StartScreenOptions): Overlay {
       playBtn.focus();
     },
     hide: overlay.hide,
+    setPlayLabel(label) {
+      playBtn.textContent = label;
+    },
   };
 }

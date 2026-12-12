@@ -1,7 +1,7 @@
 import { joinRoom } from 'trystero';
 import type { FreezeEvent, HitEvent, Hello, ThrowEvent } from './protocol';
 
-const APP_ID = 'brr-zerker.lmartins18.com';
+export const APP_ID = 'brr-zerker.lmartins18.com';
 /** Pre-negotiated data channel id for movement updates. Trystero's own channel is not negotiated, so ids can't clash. */
 const FAST_CHANNEL_ID = 101;
 
@@ -27,12 +27,13 @@ function offlineRoom(): Room {
     onError: () => () => {},
     getPeers: () => ({}),
     getSelf: async () => ({ peerId: 'offline' }),
+    leave: async () => {},
   };
   return room as unknown as Room;
 }
 
 /** Optional TURN relay for players who can't connect directly, from VITE_TURN_* in .env.local. */
-function turnConfig() {
+export function turnConfig() {
   const urls = import.meta.env.VITE_TURN_URLS?.split(',')
     .map((url: string) => url.trim())
     .filter(Boolean);
@@ -58,10 +59,18 @@ export class Session {
   private readonly hit;
   private readonly freeze;
   private profile: Hello;
+  private closed = false;
 
-  constructor(roomId: string, hello: Hello, events: SessionEvents) {
+  constructor(roomId: string, hello: Hello, handlers: SessionEvents) {
     this.roomId = roomId;
     this.profile = hello;
+    // After leave(), late messages from the old room are dropped instead of reaching the game
+    const events = new Proxy(handlers, {
+      get: (target, key: keyof SessionEvents) =>
+        (...args: unknown[]) => {
+          if (!this.closed) (target[key] as (...a: unknown[]) => void)(...args);
+        },
+    });
     // Trystero needs WebCrypto, which browsers only expose on https (or localhost); stay solo otherwise
     this.room = (globalThis.isSecureContext ?? true) ? joinRoom({ appId: APP_ID, ...turnConfig() }, roomId) : offlineRoom();
     this.hello = this.room.makeAction<Hello>('hello');
@@ -91,10 +100,24 @@ export class Session {
   }
 
   get peerCount() {
-    return Object.keys(this.room.getPeers()).length;
+    return this.peerIds.length;
+  }
+
+  get peerIds() {
+    return this.closed ? [] : Object.keys(this.room.getPeers());
+  }
+
+  /** Leaves the room: closes every connection and stops delivering events. */
+  leave() {
+    if (this.closed) return;
+    this.closed = true;
+    for (const channel of this.fast.values()) channel.close();
+    this.fast.clear();
+    void this.room.leave().catch(() => {});
   }
 
   sendState(packet: Float32Array<ArrayBuffer>) {
+    if (this.closed) return;
     for (const peerId of Object.keys(this.room.getPeers())) {
       const channel = this.fast.get(peerId);
       if (channel?.readyState === 'open') channel.send(packet);

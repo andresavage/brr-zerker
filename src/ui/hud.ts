@@ -34,7 +34,8 @@ export class Hud {
     this.inviteLink = link;
     document.querySelector('#room-id')!.textContent = roomId;
     const invite = document.querySelector<HTMLButtonElement>('#invite')!;
-    invite.addEventListener('click', () => this.copyInvite(invite));
+    // Called again on every match switch, so replace the handler rather than stacking listeners
+    invite.onclick = () => this.copyInvite(invite);
     this.setPlayerCount(1);
   }
 
