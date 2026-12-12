@@ -25,7 +25,7 @@ type V3 = [number, number, number];
 
 /** How each weapon sits in the hand: offset of the model from the grip, and its scale. */
 const HOLD: Record<WeaponId, { pos: V3; scale: number }> = {
-  snowball: { pos: [0, 0.07, -0.02], scale: 0.85 },
+  snowball: { pos: [0, 0.06, -0.03], scale: 0.6 },
   slushgun: { pos: [0, 0.1, -0.02], scale: 0.62 },
   flurry: { pos: [0, 0.11, -0.04], scale: 0.58 },
   icicle: { pos: [0, 0.08, -0.04], scale: 0.6 },
@@ -77,8 +77,8 @@ export class Viewmodel {
   private small = false;
 
   constructor() {
-    this.scene.add(new THREE.HemisphereLight('#eaf4ff', '#6c7f96', 1.6));
-    const sun = new THREE.DirectionalLight('#ffffff', 2.2);
+    this.scene.add(new THREE.HemisphereLight('#f2f8ff', '#8295ab', 2.3));
+    const sun = new THREE.DirectionalLight('#ffffff', 2.4);
     sun.position.set(0.6, 1, 0.8);
     this.scene.add(sun);
     this.scene.add(this.anchor);
@@ -178,9 +178,10 @@ export class Viewmodel {
     const depth = 0.6;
     const halfH = depth * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     const halfW = halfH * aspect;
-    const scale = small ? 0.78 : 1;
+    // Phones: smaller and lower, peeking up under the touch buttons rather than covering Fire
+    const scale = small ? 0.38 : 0.52;
     // Keep it in from the right edge on narrow screens, and off the middle on wide ones
-    this.anchor.position.set(Math.min(halfW * 0.55, 0.3), -halfH * (small ? 0.62 : 0.55), -depth);
+    this.anchor.position.set(Math.min(halfW * 0.5, 0.3), -halfH * (small ? 0.8 : 0.6), -depth);
     this.anchor.scale.setScalar(scale);
     // Muzzle angled a touch in towards the crosshair
     this.anchor.rotation.set(0.04, 0.1, 0);
