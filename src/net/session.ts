@@ -119,7 +119,8 @@ export class Session {
       this.openFastChannel(peerId, events);
       events.onPeerJoin(peerId);
       void this.hello.send(this.profile, { target: peerId });
-      void this.pickupSync.send(events.pickupSnapshot(), { target: peerId });
+      // The snapshot provider is called on `handlers` directly: the filtering proxy above drops return values
+      void this.pickupSync.send(handlers.pickupSnapshot(), { target: peerId });
     });
     this.room.onPeerLeave(({ peerId }) => {
       this.fast.get(peerId)?.close();

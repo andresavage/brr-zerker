@@ -60,12 +60,12 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   avalanche: {
     id: 'avalanche', name: 'Avalanche Launcher', damage: 90, pellets: 1, spread: 0, speed: 24, gravity: 5, radius: 0.3,
     cooldown: 0.9, holdCooldown: 0.9, ammo: 6, maxAmmo: 12, knockback: 10,
-    splash: { radius: 3.5, damage: 60, knockback: 15 },
+    splash: { radius: 4.5, damage: 60, knockback: 22 },
   },
   snowbomb: {
     id: 'snowbomb', name: 'Snow Bomb', damage: 0, pellets: 1, spread: 0, speed: 17, gravity: 20, radius: 0.22,
     cooldown: 0.8, holdCooldown: 0.8, ammo: 5, maxAmmo: 10, knockback: 0,
-    splash: { radius: 4, damage: 70, knockback: 13 }, fuse: 1.6, bounce: 0.55,
+    splash: { radius: 4.5, damage: 70, knockback: 18 }, fuse: 1.6, bounce: 0.55,
   },
 };
 
@@ -81,9 +81,20 @@ export function parseWeapon(raw: unknown): WeaponId {
 }
 
 /** Push strength from a hit event. Untrusted: clamped; older clients send nothing and get the Snowball's. */
+/** Strongest push a single hit may give, in m/s: enough for a launcher blast to throw players across the arena. */
+export const MAX_KNOCKBACK = 30;
+
+/**
+ * How hard a blast pushes at a given falloff (1 at the center, 0 at the edge). Everyone inside the radius gets
+ * at least a third of the push, so an explosion visibly moves the whole group, not just whoever stood on it.
+ */
+export function splashPush(splash: Splash, falloff: number): number {
+  return falloff > 0 ? splash.knockback * (0.35 + 0.65 * falloff) : 0;
+}
+
 export function hitKnockback(raw: unknown): number {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return WEAPONS.snowball.knockback;
-  return Math.max(0, Math.min(20, raw));
+  return Math.max(0, Math.min(MAX_KNOCKBACK, raw));
 }
 
 /** Linear falloff: full damage/push at the centre, none at the edge. Returns 0..1. */

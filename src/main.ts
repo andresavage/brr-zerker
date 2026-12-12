@@ -26,7 +26,7 @@ import { Buffs, applyItem } from './sim/buffs'; // [powerups]
 import { BuffBar } from './ui/buffBar'; // [powerups]
 import { PICKUPS, type PickupKind } from './content/pickups'; // [pickups]
 import { isWeapon } from './content/pickups'; // [weapons]
-import { hitKnockback, parseWeapon, SELF_SPLASH, splashFalloff, WEAPONS } from './content/weapons'; // [weapons]
+import { hitKnockback, parseWeapon, SELF_SPLASH, splashFalloff, splashPush, WEAPONS } from './content/weapons'; // [weapons]
 import { Arsenal } from './sim/arsenal'; // [weapons]
 import type { Snowball } from './sim/snowballs'; // [weapons]
 import { WeaponBar } from './ui/weaponBar'; // [weapons]
@@ -257,6 +257,9 @@ function grab(kind: PickupKind) {
 
 // [weapons] bombs bounce off the arena but go off when they touch a player
 snowballs.isPlayer = (collider) => collider === player.collider || colliderOwners.has(collider.handle);
+/** [explosion] Camera shake strength, decays every frame. */
+let shake = 0;
+
 /** [weapons] The player a projectile just hit directly, so its splash doesn't count them twice. */
 let directHit: { ball: Snowball; target: string } | null = null;
 const toTarget = new THREE.Vector3();
@@ -264,8 +267,15 @@ const toTarget = new THREE.Vector3();
 /** [weapons] Splash weapon went off: hurt and push everyone in range. Only the thrower decides. */
 function splashBurst(ball: Snowball, point: THREE.Vector3) {
   const splash = WEAPONS[ball.weapon].splash;
-  sfx.splat(point);
-  splats.puff(point, toTarget.set(0, 1, 0)); // mid-air bursts too, so no decal
+  if (splash) {
+    // [explosion] Everyone sees and hears the blast; the closer you are, the harder the screen shakes
+    sfx.explosion(point);
+    splats.explosion(point, splash.radius);
+    shake = Math.max(shake, Math.max(0, 1 - camera.position.distanceTo(point) / (splash.radius * 3)) * 0.35);
+  } else {
+    sfx.splat(point);
+    splats.puff(point, toTarget.set(0, 1, 0)); // mid-air bursts too, so no decal
+  }
   if (!splash || !ball.mine) return;
   for (const { remote } of remotes.values()) {
     if (remote.frozen || (directHit?.ball === ball && directHit.target === remote.id)) continue;
@@ -277,7 +287,7 @@ function splashBurst(ball: Snowball, point: THREE.Vector3) {
       target: remote.id,
       direction: [toTarget.x, toTarget.y, toTarget.z],
       damage,
-      knockback: splash.knockback * falloff,
+      knockback: splashPush(splash, falloff), // [explosion] everyone in range gets thrown
     });
     hud.hitConfirmed(++hits);
   }
@@ -285,7 +295,8 @@ function splashBurst(ball: Snowball, point: THREE.Vector3) {
   toTarget.set(player.position.x, player.position.y + 0.9, player.position.z).sub(point);
   const self = splashFalloff(splash, toTarget.length());
   if (self <= 0 || combat.frozen) return;
-  player.knockback(toTarget, splash.knockback * self, Math.max(COMBAT.knockbackLift, splash.knockback * self * 0.8));
+  const selfPush = splashPush(splash, self); // [explosion]
+  player.knockback(toTarget, selfPush, Math.max(COMBAT.knockbackLift, selfPush * 0.8));
   const hurt = Math.min(splash.damage * self * SELF_SPLASH, combat.health - 1);
   if (hurt >= 1 && combat.takeHit(hurt) !== 'ignored') hud.setHealth(combat.health, combat.maxHealth);
 }
@@ -381,7 +392,8 @@ function openSession(room: string) {
       sfx.hurt(); // [fx]
       // [weapons] push strength from the thrower's weapon; splash also lifts you
       const push = hitKnockback(event.knockback);
-      player.knockback(new THREE.Vector3(...event.direction), push, Math.max(COMBAT.knockbackLift, push * 0.4));
+      // [explosion] big pushes (blasts) throw you upward too
+      player.knockback(new THREE.Vector3(...event.direction), push, Math.max(COMBAT.knockbackLift, push * (push > 10 ? 0.6 : 0.4)));
       hud.setHealth(combat.health);
       if (result === 'frozen') {
         session?.sendFreeze({ by: peerId });
@@ -733,6 +745,13 @@ renderer.setAnimationLoop((time) => {
     camera.position.lerpVectors(previousEye, eye, alpha);
     // Look uses the latest mouse input rather than the last tick, so aiming never lags
     camera.rotation.set(input.pitch, input.yaw, 0);
+    // [explosion] blast shake
+    if (shake > 0) {
+      camera.position.x += (Math.random() - 0.5) * shake;
+      camera.position.y += (Math.random() - 0.5) * shake;
+      camera.position.z += (Math.random() - 0.5) * shake;
+      shake = Math.max(0, shake - frameTime * 0.9);
+    }
   }
   const now = performance.now();
   for (const { remote, view } of remotes.values()) {
