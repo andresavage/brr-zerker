@@ -18,7 +18,8 @@ Then open the URL Vite prints (usually http://localhost:5173).
 | `npm run dev`     | Start the dev server with hot reload  |
 | `npm run build`   | Type-check and build to `dist/`       |
 | `npm run preview` | Serve the production build locally    |
-| `npm test`        | Run the movement/physics tests        |
+| `npm test`        | Run the client tests (movement, physics, accounts) |
+| `cd server && npm test` | Run the accounts/coins API tests |
 
 ## Project layout
 
@@ -34,8 +35,21 @@ src/content/maps/        Map data (Igloo Yard greybox)
 src/render/              Three.js views: arena, sky + snowfall, snowballs
 src/input/               Keyboard + pointer-locked mouse -> input frames
 src/ui/                  HTML HUD
+src/account/             Optional login (Auth0) + coins: overlay panel, HUD counter, API client
+server/                  Accounts + coins API (Node, Hono, node:sqlite); own package.json and Dockerfile
 docs/SPEC.md             Game spec
+docs/AUTH.md             Accounts setup: Auth0, env vars, running and deploying the API
 ```
+
+## Accounts
+
+Login is optional: **Quick play** works without an account. Guests earn coins (+1 per snowball hit on another
+player) that stay in their browser. **Log in to save progress** (Auth0) stores coins in a small SQLite-backed API in
+`server/`, and the first login carries the guest coins over.
+
+To enable it, fill in `.env.local` from `.env.example` and run the API (`cd server && npm install && npm run dev`).
+Without those settings, the login button stays hidden. Setup, including the Auth0 dashboard steps and homelab
+deploy, is in [docs/AUTH.md](docs/AUTH.md).
 
 ## Controls
 
@@ -49,6 +63,7 @@ C crouch / slide · click to throw · Esc releases the mouse
 - TypeScript
 - Vite
 - Vitest
+- Auth0 (optional login) + a Node/Hono/SQLite coins API
 
 ## Ideas / roadmap
 
