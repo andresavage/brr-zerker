@@ -2,7 +2,9 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import './style.css';
 import { iglooYard } from './content/maps/iglooYard';
+import type { InputDevice } from './input/device';
 import { KeyboardMouse } from './input/keyboardMouse';
+import { isTouchDevice, TouchControls } from './input/touch';
 import { decodeState, encodeState } from './net/protocol';
 import { RemotePlayer } from './net/remotePlayer';
 import { Session } from './net/session';
@@ -43,9 +45,10 @@ const player = new Player(arena, spawn);
 const snowballs = new Snowballs(arena);
 
 const hud = new Hud();
-const input = new KeyboardMouse(renderer.domElement);
+// Input device: on-screen touch controls on phones and tablets, keyboard + mouse everywhere else
+const input: InputDevice = isTouchDevice() ? new TouchControls(renderer.domElement) : new KeyboardMouse(renderer.domElement);
 input.yaw = player.yaw;
-input.onLockChange = (locked) => hud.setLocked(locked);
+input.onActiveChange = (active) => hud.setLocked(active);
 
 // Multiplayer: everyone with the same link joins the same peer-to-peer room
 const name = playerName();
