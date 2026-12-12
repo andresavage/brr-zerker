@@ -215,12 +215,13 @@
   font-size: 11px;
 }
 
-/* [melee] Mitten Smack: under Fire, in the gap between Jump and Crouch (clear of all three) */
+/* [melee] Mitten Smack: up and left of Fire, beside Swap, a short thumb roll from Fire. The space under Fire is the
+   first-person weapon's, and above Dodge is the scoreboard's. */
 .touch-melee {
-  right: calc(var(--safe-right) + 128px);
-  bottom: calc(var(--safe-bottom) + 12px);
-  width: 62px;
-  height: 62px;
+  right: calc(var(--safe-right) + 171px);
+  bottom: calc(var(--safe-bottom) + 203px);
+  width: 56px;
+  height: 56px;
   background: rgba(110, 180, 240, 0.42);
   font-size: 11px;
 }
