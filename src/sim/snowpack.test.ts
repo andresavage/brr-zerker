@@ -92,9 +92,9 @@ describe('Combat with Pack It On', () => {
 
   it('boosts snowball damage dealt by 6% per stack', () => {
     const combat = snowman();
-    expect(combat.snowballDamage).toBe(COMBAT.snowballDamage);
+    expect(combat.throwDamage).toBe(COMBAT.snowballDamage);
     for (let i = 0; i < 5; i++) combat.takeHit(10);
-    expect(combat.snowballDamage).toBeCloseTo(COMBAT.snowballDamage * 1.3);
+    expect(combat.throwDamage).toBeCloseTo(COMBAT.snowballDamage * 1.3);
   });
 
   it('gains no stacks from the freezing hit or while frozen, and respawns clean', () => {

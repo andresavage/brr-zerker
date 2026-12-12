@@ -48,7 +48,7 @@ export class Combat {
   }
 
   /** Damage of a snowball this player throws, including the Snowpack bonus. */
-  get snowballDamage() {
+  get throwDamage() {
     return COMBAT.snowballDamage * this.snowpack.damageMultiplier;
   }
 

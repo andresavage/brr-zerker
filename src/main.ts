@@ -14,7 +14,8 @@ import { PlayerView } from './render/playerView';
 import { createSky } from './render/sky';
 import { SnowballView } from './render/snowballView';
 import { Arena } from './sim/arena';
-import { COMBAT, Combat } from './sim/combat';
+import { COMBAT, Combat, hitDamage } from './sim/combat'; // [abilities] hitDamage
+import { getCharacter } from './content/characters'; // [abilities]
 import { TICK } from './sim/constants';
 import { Player } from './sim/player';
 import { Snowballs } from './sim/snowballs';
@@ -151,7 +152,7 @@ const session = new Session(
     },
     onHit(peerId, event) {
       if (event.target !== session.selfId) return;
-      const result = combat.takeHit(COMBAT.snowballDamage);
+      const result = combat.takeHit(hitDamage(event.damage)); // [abilities] thrower's damage, clamped; 20 from older clients
       if (result === 'ignored') return;
       hud.hurt();
       player.knockback(new THREE.Vector3(...event.direction), COMBAT.knockbackSpeed, COMBAT.knockbackLift);
@@ -177,6 +178,11 @@ const menus = createMenus({
   onPlay(chosenName, loadout) {
     name = chosenName;
     look = lookFromLoadout(loadout);
+    // [abilities] per-character max health and run speed; the Snowman gets Pack It On
+    const character = getCharacter(loadout.character);
+    combat.setCharacter(character.health, character.id === 'snowman');
+    player.speedScale = character.speed;
+    hud.setHealth(combat.health, combat.maxHealth);
     session.sendHello({ name, look });
     showScores();
     // Called from the Ready click/tap, so pointer lock and fullscreen are allowed
@@ -254,7 +260,7 @@ renderer.setAnimationLoop((time) => {
       const target = colliderOwners.get(collider.handle);
       if (!ball.mine || !target || remotes.get(target)?.remote.frozen) return;
       const { x, y, z } = ball.velocity;
-      session.sendHit({ target, direction: [x, y, z] });
+      session.sendHit({ target, direction: [x, y, z], damage: combat.throwDamage }); // [abilities] damage incl. Snowpack bonus
       hud.hitConfirmed(++hits);
       account.awardCoins(1, 'snowball-hit'); // [account] +1 coin per hit on another player
     });
@@ -271,6 +277,7 @@ renderer.setAnimationLoop((time) => {
           player.crouching,
           combat.frozen,
           combat.health,
+          combat.snowpack.stacks, // [abilities]
         ),
       );
     }
@@ -298,5 +305,7 @@ renderer.setAnimationLoop((time) => {
   sky.update(frameTime);
   snowballView.sync(snowballs.active, alpha * TICK);
   hud.update(frameTime, Math.hypot(player.velocity.x, player.velocity.z));
+  hud.setHealth(combat.health, combat.maxHealth); // [abilities] catches Snowpack expiry; no-op when unchanged
+  hud.setPack(combat.snowpack.stacks, combat.snowpack.fraction); // [abilities]
   renderer.render(scene, camera);
 });

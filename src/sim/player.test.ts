@@ -71,6 +71,13 @@ describe('Player', () => {
     expect(horizontalSpeed(player)).toBeCloseTo(MOVE.runSpeed, 0);
   });
 
+  it('scales ground run speed by the character speed', () => {
+    const { player, run } = spawn({ pos: [0, 0.1, 5], yaw: Math.PI });
+    player.speedScale = 0.9;
+    run(120, { moveZ: 1 });
+    expect(horizontalSpeed(player)).toBeCloseTo(MOVE.runSpeed * 0.9, 0);
+  });
+
   it('stops at a wall instead of passing through it', () => {
     const { player, run } = spawn();
     run(180, { moveZ: 1 });

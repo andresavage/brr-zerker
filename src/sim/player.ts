@@ -27,6 +27,8 @@ export class Player {
   crouching = false;
   sliding = false;
   eyeHeight: number = PLAYER.eyeHeight;
+  /** Character speed multiplier on the ground max speed (SPEC §6). Air strafing is unaffected. */
+  speedScale = 1;
 
   private readonly arena: Arena;
   private readonly controller: RAPIER.KinematicCharacterController;
@@ -101,7 +103,7 @@ export class Player {
       const onIce = this.arena.isOnIce(this.position);
       applyFriction(velocity, this.sliding ? MOVE.slideFriction : onIce ? MOVE.iceFriction : MOVE.friction, dt);
       if (!this.sliding) {
-        const maxSpeed = this.crouching ? MOVE.crouchSpeed : MOVE.runSpeed;
+        const maxSpeed = (this.crouching ? MOVE.crouchSpeed : MOVE.runSpeed) * this.speedScale;
         accelerate(velocity, wish, maxSpeed * strength, onIce ? MOVE.iceAccel : MOVE.groundAccel, dt);
       }
     } else {

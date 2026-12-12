@@ -15,11 +15,35 @@ export class Hud {
   private readonly healthFill = document.querySelector<HTMLElement>('#health-fill')!;
   private readonly frozen = document.querySelector<HTMLElement>('#frozen')!;
   private readonly scoreboard = document.querySelector<HTMLElement>('#scoreboard')!;
+  /** Overheal (temporary health above max), drawn over the normal fill. */
+  private readonly healthOver = document.createElement('div');
+  /** Snowman "Packed ×N" indicator with a timer bar. */
+  private readonly pack = document.createElement('div');
+  private readonly packLabel = document.createElement('span');
+  private readonly packTimer = document.createElement('div');
+  private maxHealth = 100;
+  private shownHealth = Number.NaN;
+  private packStacks = 0;
+  private packTimerShown = -1;
   private inviteLink = location.href;
   private frames = 0;
   private elapsed = 0;
 
   private readonly root = document.querySelector<HTMLElement>('#hud')!;
+
+  constructor() {
+    this.healthOver.id = 'health-over';
+    this.health.append(this.healthOver);
+    this.pack.id = 'pack';
+    this.pack.hidden = true;
+    this.packLabel.className = 'pack-label';
+    this.packTimer.className = 'pack-timer';
+    const track = document.createElement('div');
+    track.className = 'pack-track';
+    track.append(this.packTimer);
+    this.pack.append(this.packLabel, track);
+    this.root.append(this.pack);
+  }
 
   /** The in-game HUD hides behind the start screen and locker. */
   setVisible(visible: boolean) {
@@ -70,9 +94,30 @@ export class Hud {
     this.flash(this.vignette, 'show');
   }
 
-  setHealth(health: number) {
+  /** The bar is scaled to the character's max health; anything above max shows as overheal. */
+  setHealth(health: number, max = this.maxHealth) {
+    if (health === this.shownHealth && max === this.maxHealth) return;
+    this.shownHealth = health;
+    this.maxHealth = max;
     this.health.dataset.value = String(Math.round(health));
-    this.healthFill.style.width = `${Math.max(0, Math.min(100, health))}%`;
+    this.healthFill.style.width = `${Math.max(0, Math.min(1, health / max)) * 100}%`;
+    this.healthOver.style.width = `${Math.max(0, Math.min(1, (health - max) / max)) * 100}%`;
+  }
+
+  /** Snowman Snowpack: "Packed ×N" with a timer bar, flashing on each new stack. Hidden at 0 stacks. */
+  setPack(stacks: number, fraction: number) {
+    if (stacks !== this.packStacks) {
+      this.pack.hidden = stacks === 0;
+      this.packLabel.textContent = `Packed ×${stacks}`;
+      if (stacks > this.packStacks) this.flash(this.pack, 'gain');
+      this.packStacks = stacks;
+    }
+    // Quantised so the bar isn't restyled every frame for invisible changes
+    const timer = Math.round(fraction * 200) / 200;
+    if (timer !== this.packTimerShown) {
+      this.packTimerShown = timer;
+      this.packTimer.style.transform = `scaleX(${timer})`;
+    }
   }
 
   showFrozen(by: string) {
