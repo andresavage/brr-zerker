@@ -24,6 +24,8 @@ export class RemotePlayer {
   yaw = 0;
   pitch = 0;
   crouching = false;
+  frozen = false;
+  health = 100;
 
   private readonly states: PlayerState[] = [];
   /** Receiver clock minus sender clock, from the fastest packet seen. Maps our time onto the sender's timeline. */
@@ -90,6 +92,9 @@ export class RemotePlayer {
   private applyLook(a: PlayerState, b: PlayerState, alpha: number) {
     this.yaw = lerpAngle(a.yaw, b.yaw, alpha);
     this.pitch = MathUtils.lerp(a.pitch, b.pitch, alpha);
-    this.crouching = alpha < 0.5 ? a.crouching : b.crouching;
+    const nearest = alpha < 0.5 ? a : b;
+    this.crouching = nearest.crouching;
+    this.frozen = nearest.frozen;
+    this.health = nearest.health;
   }
 }

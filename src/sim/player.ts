@@ -54,6 +54,15 @@ export class Player {
     this.syncCollider();
   }
 
+  /** Push from a hit. Clears grounded so this tick's ground friction doesn't swallow the push. */
+  knockback(direction: Vector3, speed: number, lift: number) {
+    const length = Math.hypot(direction.x, direction.z) || 1;
+    this.velocity.x += (direction.x / length) * speed;
+    this.velocity.z += (direction.z / length) * speed;
+    this.velocity.y = Math.max(this.velocity.y, lift);
+    this.grounded = false;
+  }
+
   eye(out: Vector3): Vector3 {
     return out.set(this.position.x, this.position.y + this.eyeHeight, this.position.z);
   }
@@ -157,7 +166,8 @@ export class Player {
       if (into < 0) velocity.addScaledVector(normal, -into);
     }
 
-    this.grounded = !leftGround && this.controller.computedGrounded();
+    // Rapier still reports ground contact right after a push upward; moving up always counts as airborne
+    this.grounded = !leftGround && velocity.y <= 0 && this.controller.computedGrounded();
     if (wasGrounded && !leftGround && !this.grounded && velocity.y <= 0) this.snapToGround();
     if (this.grounded && velocity.y < 0) velocity.y = 0;
   }

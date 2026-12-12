@@ -9,6 +9,8 @@ export interface PlayerState {
   yaw: number;
   pitch: number;
   crouching: boolean;
+  frozen: boolean;
+  health: number;
 }
 
 export interface Hello {
@@ -23,9 +25,18 @@ export interface ThrowEvent {
 /** Sent by the thrower: the thrower's view decides what was hit. */
 export interface HitEvent {
   target: string;
+  /** Snowball travel direction, for knockback. */
+  direction: [number, number, number];
 }
 
-const STATE_FLOATS = 10;
+/** Sent by a player who just got frozen, naming who froze them. */
+export interface FreezeEvent {
+  by: string;
+}
+
+const STATE_FLOATS = 11;
+const CROUCHING = 1;
+const FROZEN = 2;
 
 export function encodeState(
   time: number,
@@ -34,6 +45,8 @@ export function encodeState(
   yaw: number,
   pitch: number,
   crouching: boolean,
+  frozen: boolean,
+  health: number,
 ): Float32Array<ArrayBuffer> {
   return new Float32Array([
     time,
@@ -45,7 +58,8 @@ export function encodeState(
     velocity.z,
     yaw,
     pitch,
-    crouching ? 1 : 0,
+    (crouching ? CROUCHING : 0) | (frozen ? FROZEN : 0),
+    health,
   ]);
 }
 
@@ -61,6 +75,8 @@ export function decodeState(data: unknown): PlayerState | null {
     velocity: [floats[4], floats[5], floats[6]],
     yaw: floats[7],
     pitch: floats[8],
-    crouching: floats[9] === 1,
+    crouching: (floats[9] & CROUCHING) !== 0,
+    frozen: (floats[9] & FROZEN) !== 0,
+    health: floats[10],
   };
 }

@@ -57,7 +57,7 @@ export class PlayerView {
   }
 
   update(remote: RemotePlayer) {
-    this.group.visible = remote.visible;
+    this.group.visible = remote.visible && !remote.frozen;
     this.group.position.copy(remote.position);
     this.body.rotation.y = remote.yaw;
     this.body.scale.y = remote.crouching ? 0.65 : 1;

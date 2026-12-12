@@ -1,4 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
+import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MapData, SpawnPoint } from '../content/maps/types';
 import { Arena } from './arena';
@@ -117,6 +118,14 @@ describe('Player', () => {
       return start - player.position.x;
     };
     expect(coast(-6)).toBeGreaterThan(coast(6) * 2);
+  });
+
+  it('gets pushed off the ground by knockback', () => {
+    const { player, run } = spawn();
+    player.knockback(new Vector3(1, 0, 0), 7, 3);
+    run(1);
+    expect(player.grounded).toBe(false);
+    expect(player.velocity.x).toBeGreaterThan(5);
   });
 
   it('respawns after falling out of the map', () => {

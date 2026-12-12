@@ -13,6 +13,7 @@ import { PlayerView } from './render/playerView';
 import { createSky } from './render/sky';
 import { SnowballView } from './render/snowballView';
 import { Arena } from './sim/arena';
+import { COMBAT, Combat } from './sim/combat';
 import { TICK } from './sim/constants';
 import { Player } from './sim/player';
 import { Snowballs } from './sim/snowballs';
@@ -40,9 +41,10 @@ scene.add(buildArenaView(iglooYard));
 const snowballView = new SnowballView(scene);
 
 const arena = new Arena(iglooYard);
-const spawn = iglooYard.spawns[Math.floor(Math.random() * iglooYard.spawns.length)];
-const player = new Player(arena, spawn);
+const randomSpawn = () => iglooYard.spawns[Math.floor(Math.random() * iglooYard.spawns.length)];
+const player = new Player(arena, randomSpawn());
 const snowballs = new Snowballs(arena);
+const combat = new Combat();
 
 const hud = new Hud();
 // Input device: on-screen touch controls on phones and tablets, keyboard + mouse everywhere else
@@ -57,6 +59,23 @@ hud.showRoom(roomId, location.href);
 
 const remotes = new Map<string, { remote: RemotePlayer; view: PlayerView }>();
 const colliderOwners = new Map<number, string>();
+/** Freezes per player, counted by every client from freeze events. The local player is keyed 'me'. */
+const scores = new Map<string, number>([['me', 0]]);
+
+function addFreeze(byPeerId: string) {
+  const key = byPeerId === session.selfId ? 'me' : byPeerId;
+  scores.set(key, (scores.get(key) ?? 0) + 1);
+  showScores();
+}
+
+function showScores() {
+  const rows = [...scores].map(([key, score]) => ({
+    name: key === 'me' ? name : (remotes.get(key)?.remote.name ?? 'Someone'),
+    score,
+    me: key === 'me',
+  }));
+  hud.setScores(rows.sort((a, b) => b.score - a.score));
+}
 
 function remoteFor(peerId: string) {
   let entry = remotes.get(peerId);
@@ -89,6 +108,8 @@ const session = new Session(
       entry.remote.dispose(arena);
       for (const ball of snowballs.active) if (ball.owner === entry.remote.collider) ball.owner = null;
       remotes.delete(peerId);
+      scores.delete(peerId);
+      showScores();
       hud.setPlayerCount(remotes.size + 1);
     },
     onHello(peerId, hello) {
@@ -96,6 +117,8 @@ const session = new Session(
       remote.name = hello.name.slice(0, 20);
       view.setName(remote.name);
       hud.feed(`${remote.name} joined`);
+      if (!scores.has(peerId)) scores.set(peerId, 0);
+      showScores();
     },
     onState(peerId, data) {
       const state = decodeState(data);
@@ -106,18 +129,32 @@ const session = new Session(
       snowballs.throw(new THREE.Vector3(...event.origin), new THREE.Vector3(...event.aim), owner, false);
     },
     onHit(peerId, event) {
-      if (event.target === session.selfId) {
-        hud.hurt();
-        hud.feed(`${nameOf(peerId)} splatted you!`);
-      } else {
-        hud.feed(`${nameOf(peerId)} splatted ${nameOf(event.target)}`);
+      if (event.target !== session.selfId) return;
+      const result = combat.takeHit(COMBAT.snowballDamage);
+      if (result === 'ignored') return;
+      hud.hurt();
+      player.knockback(new THREE.Vector3(...event.direction), COMBAT.knockbackSpeed, COMBAT.knockbackLift);
+      hud.setHealth(combat.health);
+      if (result === 'frozen') {
+        session.sendFreeze({ by: peerId });
+        addFreeze(peerId);
+        hud.feed(`${nameOf(peerId)} froze you!`);
+        hud.showFrozen(nameOf(peerId));
       }
+    },
+    onFreeze(peerId, event) {
+      addFreeze(event.by);
+      const by = event.by === session.selfId ? 'You' : nameOf(event.by);
+      hud.feed(`${by} froze ${nameOf(peerId)}`);
     },
   },
 );
 
+hud.setHealth(combat.health);
+showScores();
+
 // Lets automated browser tests inspect the multiplayer state; stripped from production builds
-if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session } });
+if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat } });
 
 function fitToWindow() {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -155,26 +192,50 @@ renderer.setAnimationLoop((time) => {
     const now = performance.now();
     for (const { remote } of remotes.values()) remote.sample(now);
 
-    const frame = input.sample();
+    // Frozen players can still look around, but can't move or throw
+    const sampled = input.sample();
+    const frame = combat.frozen
+      ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false }
+      : sampled;
+    if (combat.tick(TICK)) {
+      player.respawn(randomSpawn());
+      input.yaw = player.yaw;
+      input.pitch = 0;
+      player.eye(eye);
+      hud.setHealth(combat.health);
+      hud.hideFrozen();
+    }
     previousEye.copy(eye);
     player.tick(frame, TICK);
     player.eye(eye);
     if (frame.fire) {
+      combat.onFire();
       aimDirection(frame.yaw, frame.pitch);
       snowballs.throw(eye, aim, player.collider, true);
       session.sendThrow({ origin: [eye.x, eye.y, eye.z], aim: [aim.x, aim.y, aim.z] });
     }
     snowballs.tick(TICK, (ball, collider) => {
       const target = colliderOwners.get(collider.handle);
-      if (!ball.mine || !target) return;
-      session.sendHit({ target });
+      if (!ball.mine || !target || remotes.get(target)?.remote.frozen) return;
+      const { x, y, z } = ball.velocity;
+      session.sendHit({ target, direction: [x, y, z] });
       hud.hitConfirmed(++hits);
-      hud.feed(`You splatted ${nameOf(target)}`);
     });
     arena.step();
 
     if (++tickCount % STATE_SEND_INTERVAL === 0) {
-      session.sendState(encodeState(now, player.position, player.velocity, player.yaw, player.pitch, player.crouching));
+      session.sendState(
+        encodeState(
+          now,
+          player.position,
+          player.velocity,
+          player.yaw,
+          player.pitch,
+          player.crouching,
+          combat.frozen,
+          combat.health,
+        ),
+      );
     }
     accumulator -= TICK;
   }

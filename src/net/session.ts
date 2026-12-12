@@ -1,5 +1,5 @@
 import { joinRoom } from 'trystero';
-import type { HitEvent, Hello, ThrowEvent } from './protocol';
+import type { FreezeEvent, HitEvent, Hello, ThrowEvent } from './protocol';
 
 const APP_ID = 'brr-zerker.lmartins18.com';
 /** Pre-negotiated data channel id for movement updates. Trystero's own channel is not negotiated, so ids can't clash. */
@@ -12,6 +12,7 @@ export interface SessionEvents {
   onState(peerId: string, data: unknown): void;
   onThrow(peerId: string, event: ThrowEvent): void;
   onHit(peerId: string, event: HitEvent): void;
+  onFreeze(peerId: string, event: FreezeEvent): void;
 }
 
 type Room = ReturnType<typeof joinRoom>;
@@ -41,6 +42,7 @@ export class Session {
   private readonly state;
   private readonly throwAction;
   private readonly hit;
+  private readonly freeze;
 
   constructor(roomId: string, hello: Hello, events: SessionEvents) {
     this.roomId = roomId;
@@ -49,11 +51,13 @@ export class Session {
     this.state = this.room.makeAction<Float32Array>('state');
     this.throwAction = this.room.makeAction<ThrowEvent>('throw');
     this.hit = this.room.makeAction<HitEvent>('hit');
+    this.freeze = this.room.makeAction<FreezeEvent>('freeze');
 
     this.hello.onMessage((data, { peerId }) => events.onHello(peerId, data));
     this.state.onMessage((data, { peerId }) => events.onState(peerId, data));
     this.throwAction.onMessage((data, { peerId }) => events.onThrow(peerId, data));
     this.hit.onMessage((data, { peerId }) => events.onHit(peerId, data));
+    this.freeze.onMessage((data, { peerId }) => events.onFreeze(peerId, data));
 
     this.room.onPeerJoin(({ peerId }) => {
       this.openFastChannel(peerId, events);
@@ -87,6 +91,10 @@ export class Session {
 
   sendHit(event: HitEvent) {
     void this.hit.send(event);
+  }
+
+  sendFreeze(event: FreezeEvent) {
+    void this.freeze.send(event);
   }
 
   private openFastChannel(peerId: string, events: SessionEvents) {

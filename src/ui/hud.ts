@@ -11,6 +11,10 @@ export class Hud {
   private readonly hits = document.querySelector<HTMLElement>('#hits')!;
   private readonly vignette = document.querySelector<HTMLElement>('#vignette')!;
   private readonly playerCount = document.querySelector<HTMLElement>('#player-count')!;
+  private readonly health = document.querySelector<HTMLElement>('#health')!;
+  private readonly healthFill = document.querySelector<HTMLElement>('#health-fill')!;
+  private readonly frozen = document.querySelector<HTMLElement>('#frozen')!;
+  private readonly scoreboard = document.querySelector<HTMLElement>('#scoreboard')!;
   private frames = 0;
   private elapsed = 0;
 
@@ -52,6 +56,31 @@ export class Hud {
 
   hurt() {
     this.flash(this.vignette, 'show');
+  }
+
+  setHealth(health: number) {
+    this.health.dataset.value = String(Math.round(health));
+    this.healthFill.style.width = `${Math.max(0, Math.min(100, health))}%`;
+  }
+
+  showFrozen(by: string) {
+    this.frozen.textContent = `Frozen by ${by}! Thawing…`;
+    this.frozen.hidden = false;
+  }
+
+  hideFrozen() {
+    this.frozen.hidden = true;
+  }
+
+  setScores(rows: { name: string; score: number; me: boolean }[]) {
+    this.scoreboard.replaceChildren(
+      ...rows.map((row) => {
+        const item = document.createElement('div');
+        item.className = row.me ? 'me' : '';
+        item.textContent = `${row.name} · ${row.score}`;
+        return item;
+      }),
+    );
   }
 
   update(dt: number, horizontalSpeed: number) {

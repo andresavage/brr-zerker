@@ -151,3 +151,63 @@ canvas {
   line-height: 1.6;
   opacity: 0.85;
 }
+
+#health {
+  position: absolute;
+  left: 16px;
+  bottom: 24px;
+  width: 180px;
+  height: 14px;
+  border-radius: 7px;
+  background: rgba(16, 36, 56, 0.25);
+  overflow: hidden;
+}
+
+#health::after {
+  content: '❄ ' attr(data-value);
+  position: absolute;
+  left: 8px;
+  top: -1px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #102438;
+}
+
+#health-fill {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, #7fd3ff, #e9f7ff);
+  transition: width 0.15s ease-out;
+}
+
+#scoreboard {
+  position: absolute;
+  top: 36px;
+  right: 16px;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+#scoreboard .me {
+  color: #0b6fa8;
+}
+
+#frozen {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  padding: 12px 20px;
+  border-radius: 10px;
+  background: rgba(190, 230, 255, 0.85);
+  color: #102438;
+  font-size: 22px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+#frozen[hidden] {
+  display: none;
+}
