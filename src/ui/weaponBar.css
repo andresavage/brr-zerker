@@ -54,18 +54,44 @@
   color: #d0442a;
 }
 
-/* Phones: smaller, and no number keys to show */
+/* [phonehud] Touch: only what you own (Swap cycles those), centred in the gap between the move stick and the
+   button cluster; a full arsenal wraps upward instead of running under the buttons */
 .brr-touch #weapon-bar {
-  bottom: calc(var(--safe-bottom, 0px) + 36px);
+  left: calc(var(--safe-left, 0px) + 176px);
+  right: calc(var(--safe-right, 0px) + 296px);
+  bottom: calc(var(--safe-bottom, 0px) + 22px);
+  transform: none;
+  flex-wrap: wrap-reverse;
+  justify-content: center;
   gap: 3px;
 }
 
 .brr-touch .weapon-slot {
-  width: 42px;
-  height: 36px;
+  width: 40px;
+  height: 34px;
   font-size: 10px;
+}
+
+.brr-touch .weapon-slot:not(.owned) {
+  display: none;
+}
+
+.brr-touch .weapon-slot.current {
+  transform: translateY(-4px);
+}
+
+.brr-touch .weapon-ammo {
+  font-size: 12px;
 }
 
 .brr-touch .weapon-key {
   display: none;
+}
+
+@media (min-height: 600px) {
+  .brr-touch #weapon-bar {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
 }

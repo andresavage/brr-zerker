@@ -87,10 +87,22 @@
   opacity: 0.7;
 }
 
-/* Touch layout (src/input/touch.css): the move stick sits bottom-left, so stack coins under the hit counter */
+/* [phonehud] Touch (src/input/touch.css): with the match group, left of the clock card */
 .brr-touch .account-coins {
-  top: calc(var(--safe-top, 0px) + 56px);
-  right: calc(var(--safe-right, 0px) + 16px);
+  top: calc(var(--hud-t, 8px) + 4px);
+  right: var(--hud-r2, 110px);
   bottom: auto;
   left: auto;
+  font-size: 13px;
+}
+
+.brr-touch .account-coins small {
+  font-size: 10px;
+}
+
+@media (min-height: 600px) {
+  .brr-touch .account-coins {
+    top: calc(var(--hud-t, 8px) + 4px);
+    font-size: 15px;
+  }
 }

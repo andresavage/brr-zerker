@@ -77,18 +77,42 @@
   }
 }
 
+/* [phonehud] Touch: the "you" group in the top-left corner (src/input/touch.css): armor under health, the timers
+   right of the radar */
 .brr-touch #armor {
-  top: calc(var(--safe-top, 0px) + 29px);
-  left: calc(var(--safe-left, 0px) + 16px);
+  top: calc(var(--hud-t, 8px) + 17px);
+  left: var(--hud-l, 16px);
   bottom: auto;
-  height: 5px;
+  width: var(--hud-bar-w, 150px);
+  height: 4px;
 }
 
-.brr-touch #buffs {
-  top: calc(var(--safe-top, 0px) + 8px);
+.brr-touch #hud #buffs {
+  top: calc(var(--hud-t, 8px) + 28px);
+  left: var(--hud-l2, 138px);
+  max-width: calc(50vw - 30px - var(--hud-l2, 138px));
+  flex-wrap: wrap;
+  transform: none;
+  gap: 4px;
 }
 
 .brr-touch #buffs .buff {
-  font-size: 11px;
-  padding: 3px 8px;
+  font-size: 10px;
+  padding: 2px 7px;
+}
+
+@media (min-height: 600px) {
+  .brr-touch #armor {
+    top: calc(var(--hud-t, 8px) + 20px);
+    height: 5px;
+  }
+
+  .brr-touch #hud #buffs {
+    top: calc(var(--hud-t, 8px) + 30px);
+  }
+
+  .brr-touch #buffs .buff {
+    font-size: 12px;
+    padding: 3px 9px;
+  }
 }
