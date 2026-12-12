@@ -77,7 +77,8 @@
   }
 }
 
-/* [phonehud] Touch: the "you" group in the top-left corner (src/input/touch.css): armor under health, timers under that */
+/* [phonehud] Touch: the "you" group in the top-left corner (src/input/touch.css): armor under health, the timers
+   right of the radar */
 .brr-touch #armor {
   top: calc(var(--hud-t, 8px) + 17px);
   left: var(--hud-l, 16px);
@@ -87,8 +88,10 @@
 }
 
 .brr-touch #hud #buffs {
-  top: calc(var(--hud-t, 8px) + 27px);
-  left: var(--hud-l, 16px);
+  top: calc(var(--hud-t, 8px) + 28px);
+  left: var(--hud-l2, 138px);
+  max-width: calc(50vw - 30px - var(--hud-l2, 138px));
+  flex-wrap: wrap;
   transform: none;
   gap: 4px;
 }
@@ -105,7 +108,7 @@
   }
 
   .brr-touch #hud #buffs {
-    top: calc(var(--hud-t, 8px) + 32px);
+    top: calc(var(--hud-t, 8px) + 30px);
   }
 
   .brr-touch #buffs .buff {

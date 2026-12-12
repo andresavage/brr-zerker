@@ -1,6 +1,6 @@
 /* Minimap (src/ui/minimap.ts). North-up view of the whole arena.
    Desktop: bottom-left, above the health bar and coin counter.
-   Touch: a round radar in the top-right corner (the move stick owns bottom-left, the buttons bottom-right). */
+   Touch: top centre, right of the pause button (the move stick owns bottom-left). */
 
 #minimap {
   --mm-size: 168px;
@@ -31,19 +31,15 @@
 }
 
 .brr-touch #minimap {
-  /* [phonehud] A round radar tucked into the top-right corner, above the scoreboard. The match clock sits to its
-     left (match.css). The HUD layer has pointer-events: none, so touches still reach the look area. */
-  --mm-size: var(--hud-radar, 92px);
-  left: auto;
-  right: var(--hud-r, 10px);
-  top: var(--hud-t, 8px);
+  --mm-size: 92px;
+  left: calc(50% + 32px);
+  top: calc(var(--safe-top, 0px) + 8px);
   bottom: auto;
   padding: 3px;
-  border-radius: 50%;
-  border-width: 2px;
-  box-shadow: 0 2px 8px rgba(18, 48, 74, 0.3);
+  border-radius: 10px;
+  opacity: 0.92;
 }
 
 .brr-touch #minimap canvas {
-  border-radius: 50%;
+  border-radius: 7px;
 }

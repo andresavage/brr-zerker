@@ -87,9 +87,9 @@
   opacity: 0.7;
 }
 
-/* [phonehud] Touch (src/input/touch.css): with the match group, under the clock and left of the radar */
+/* [phonehud] Touch (src/input/touch.css): with the match group, left of the clock card */
 .brr-touch .account-coins {
-  top: calc(var(--hud-t, 8px) + 56px);
+  top: calc(var(--hud-t, 8px) + 4px);
   right: var(--hud-r2, 110px);
   bottom: auto;
   left: auto;
@@ -102,7 +102,7 @@
 
 @media (min-height: 600px) {
   .brr-touch .account-coins {
-    top: calc(var(--hud-t, 8px) + 72px);
+    top: calc(var(--hud-t, 8px) + 4px);
     font-size: 15px;
   }
 }
