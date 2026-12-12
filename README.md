@@ -38,7 +38,7 @@ src/sim/                 Gameplay simulation (no rendering, no DOM)
   snowballs.ts           Snowballs in flight (ray-cast so they can't tunnel)
 src/content/maps/        Map data (Igloo Yard greybox)
 src/render/              Three.js views: arena, sky + snowfall, snowballs, players
-  characters/            Penguin, Polar Bear and Snowman models built from primitives
+  characters/            Character models from primitives: penguin, bear, snowman, trappers, wearables
 src/net/                 Peer-to-peer session, wire protocol, smoothed remote players
 src/input/               Keyboard + pointer-locked mouse, or on-screen touch controls -> input frames
 src/ui/                  HTML HUD, player name/room/color
