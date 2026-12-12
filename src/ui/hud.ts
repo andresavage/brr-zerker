@@ -1,13 +1,57 @@
-/** HTML overlay: crosshair, speedometer, frame rate, and the click-to-play screen. */
+const FEED_SECONDS = 5;
+const FEED_MAX = 5;
+
+/** HTML overlay: crosshair, speedometer, frame rate, hit feed, and the click-to-play screen. */
 export class Hud {
   private readonly speed = document.querySelector<HTMLElement>('#speed')!;
   private readonly fps = document.querySelector<HTMLElement>('#fps')!;
   private readonly overlay = document.querySelector<HTMLElement>('#overlay')!;
+  private readonly crosshair = document.querySelector<HTMLElement>('#crosshair')!;
+  private readonly feedList = document.querySelector<HTMLElement>('#feed')!;
+  private readonly hits = document.querySelector<HTMLElement>('#hits')!;
+  private readonly vignette = document.querySelector<HTMLElement>('#vignette')!;
+  private readonly playerCount = document.querySelector<HTMLElement>('#player-count')!;
   private frames = 0;
   private elapsed = 0;
 
   setLocked(locked: boolean) {
     this.overlay.hidden = locked;
+  }
+
+  showRoom(roomId: string, link: string) {
+    document.querySelector('#room-id')!.textContent = roomId;
+    const invite = document.querySelector<HTMLButtonElement>('#invite')!;
+    invite.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(link);
+        invite.textContent = 'Link copied!';
+      } catch {
+        // Clipboard needs a secure context; fall back to letting the player copy it by hand
+        window.prompt('Copy this invite link', link);
+      }
+    });
+    this.setPlayerCount(1);
+  }
+
+  setPlayerCount(count: number) {
+    this.playerCount.textContent = count === 1 ? 'just you so far' : `${count} players`;
+  }
+
+  feed(message: string) {
+    const item = document.createElement('div');
+    item.textContent = message;
+    this.feedList.prepend(item);
+    while (this.feedList.children.length > FEED_MAX) this.feedList.lastElementChild!.remove();
+    setTimeout(() => item.remove(), FEED_SECONDS * 1000);
+  }
+
+  hitConfirmed(total: number) {
+    this.hits.textContent = `Hits: ${total}`;
+    this.flash(this.crosshair, 'hit');
+  }
+
+  hurt() {
+    this.flash(this.vignette, 'show');
   }
 
   update(dt: number, horizontalSpeed: number) {
@@ -19,5 +63,12 @@ export class Hud {
       this.frames = 0;
       this.elapsed = 0;
     }
+  }
+
+  private flash(element: HTMLElement, className: string) {
+    element.classList.remove(className);
+    // Force a reflow so the CSS animation restarts on back-to-back hits
+    void element.offsetWidth;
+    element.classList.add(className);
   }
 }

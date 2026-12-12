@@ -1,0 +1,106 @@
+import { joinRoom } from 'trystero';
+import type { HitEvent, Hello, ThrowEvent } from './protocol';
+
+const APP_ID = 'brr-zerker.lmartins18.com';
+/** Pre-negotiated data channel id for movement updates. Trystero's own channel is not negotiated, so ids can't clash. */
+const FAST_CHANNEL_ID = 101;
+
+export interface SessionEvents {
+  onPeerJoin(peerId: string): void;
+  onPeerLeave(peerId: string): void;
+  onHello(peerId: string, hello: Hello): void;
+  onState(peerId: string, data: unknown): void;
+  onThrow(peerId: string, event: ThrowEvent): void;
+  onHit(peerId: string, event: HitEvent): void;
+}
+
+type Room = ReturnType<typeof joinRoom>;
+
+/** Optional TURN relay for players who can't connect directly, from VITE_TURN_* in .env.local. */
+function turnConfig() {
+  const urls = import.meta.env.VITE_TURN_URLS?.split(',')
+    .map((url: string) => url.trim())
+    .filter(Boolean);
+  if (!urls?.length) return {};
+  return {
+    turnConfig: [{ urls, username: import.meta.env.VITE_TURN_USERNAME, credential: import.meta.env.VITE_TURN_CREDENTIAL }],
+  };
+}
+
+/**
+ * Peer-to-peer room. Every player connects directly to every other player. Movement goes over an unordered,
+ * no-retransmit channel (a lost update is skipped, never waited for); events go over Trystero's reliable channel.
+ */
+export class Session {
+  readonly roomId: string;
+  selfId = '';
+
+  private readonly room: Room;
+  private readonly fast = new Map<string, RTCDataChannel>();
+  private readonly hello;
+  private readonly state;
+  private readonly throwAction;
+  private readonly hit;
+
+  constructor(roomId: string, hello: Hello, events: SessionEvents) {
+    this.roomId = roomId;
+    this.room = joinRoom({ appId: APP_ID, ...turnConfig() }, roomId);
+    this.hello = this.room.makeAction<Hello>('hello');
+    this.state = this.room.makeAction<Float32Array>('state');
+    this.throwAction = this.room.makeAction<ThrowEvent>('throw');
+    this.hit = this.room.makeAction<HitEvent>('hit');
+
+    this.hello.onMessage((data, { peerId }) => events.onHello(peerId, data));
+    this.state.onMessage((data, { peerId }) => events.onState(peerId, data));
+    this.throwAction.onMessage((data, { peerId }) => events.onThrow(peerId, data));
+    this.hit.onMessage((data, { peerId }) => events.onHit(peerId, data));
+
+    this.room.onPeerJoin(({ peerId }) => {
+      this.openFastChannel(peerId, events);
+      events.onPeerJoin(peerId);
+      void this.hello.send(hello, { target: peerId });
+    });
+    this.room.onPeerLeave(({ peerId }) => {
+      this.fast.get(peerId)?.close();
+      this.fast.delete(peerId);
+      events.onPeerLeave(peerId);
+    });
+    this.room.onError((error) => console.warn(`[net] ${error.code}: ${error.message}`));
+    void this.room.getSelf().then((self) => (this.selfId = self.peerId));
+  }
+
+  get peerCount() {
+    return Object.keys(this.room.getPeers()).length;
+  }
+
+  sendState(packet: Float32Array<ArrayBuffer>) {
+    for (const peerId of Object.keys(this.room.getPeers())) {
+      const channel = this.fast.get(peerId);
+      if (channel?.readyState === 'open') channel.send(packet);
+      else void this.state.send(packet, { target: peerId });
+    }
+  }
+
+  sendThrow(event: ThrowEvent) {
+    void this.throwAction.send(event);
+  }
+
+  sendHit(event: HitEvent) {
+    void this.hit.send(event);
+  }
+
+  private openFastChannel(peerId: string, events: SessionEvents) {
+    const connection = this.room.getPeers()[peerId]?.connection;
+    if (!connection) return;
+    // Both sides create the same pre-negotiated channel, so no extra signalling round trip is needed
+    const channel = connection.createDataChannel('state', {
+      negotiated: true,
+      id: FAST_CHANNEL_ID,
+      ordered: false,
+      maxRetransmits: 0,
+    });
+    channel.binaryType = 'arraybuffer';
+    channel.onmessage = (e) => events.onState(peerId, e.data);
+    this.fast.set(peerId, channel);
+  }
+}
