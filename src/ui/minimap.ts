@@ -35,6 +35,14 @@ export class Minimap {
   private span = 1;
   private px = 0;
   private time = 0;
+  /** [phonehud] Touch: a round radar. The map is zoomed in a little (the circle trims the corners) and dots
+   *  that would fall outside the circle are pinned to its rim. */
+  private round = false;
+  /** Map scale (device px per metre) and where the map square starts in the canvas. */
+  private scale = 1;
+  private offset = 0;
+  /** Marker scale: on the small radar players, pickups and your arrow are drawn bigger than life so they read. */
+  private mk = 1;
 
   constructor(parent: HTMLElement, map: MapData) {
     this.map = map;
@@ -42,6 +50,8 @@ export class Minimap {
     this.box.append(this.canvas);
     parent.append(this.box);
     this.fitBounds();
+    // Dev only: lets screenshot scripts reach the map (e.g. to draw stand-in players)
+    if (import.meta.env.DEV) Object.assign(window, { brrMinimap: this });
   }
 
   /** Call once per rendered frame. */
@@ -49,25 +59,28 @@ export class Minimap {
     this.time += dt;
     if (!this.resize()) return;
     const c = this.ctx;
-    const s = this.px / this.span;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.px, this.px);
     c.drawImage(this.base, 0, 0);
-    c.setTransform(s, 0, 0, s, -this.min.x * s, -this.min.z * s);
+    this.toMap(c);
 
+    const pk = Math.max(1, this.mk * 0.7);
     pickups.spots.forEach((spot, i) => {
-      if (pickups.available(i)) this.drawPickup(spot.pos[0], spot.pos[2], PICKUPS[spot.kind].group);
+      if (pickups.available(i)) this.drawPickup(spot.pos[0], spot.pos[2], PICKUPS[spot.kind].group, pk);
     });
 
     for (const r of remotes) {
       if (r.frozen || r.invisible) continue;
-      this.dot(r.position.x, r.position.z, 1.5, '#d23c34');
+      const [x, z] = this.pin(r.position.x, r.position.z, 1.5 * this.mk);
+      this.dot(x, z, 1.5 * this.mk, '#d23c34');
     }
 
     // You: an arrow pointing where you face (yaw 0 looks toward -z, which is up)
+    const [mx, mz] = this.pin(me.x, me.z, 3.2 * this.mk);
     c.save();
-    c.translate(me.x, me.z);
+    c.translate(mx, mz);
     c.rotate(-me.yaw);
+    c.scale(this.mk, this.mk);
     c.beginPath();
     c.moveTo(0, -3.2);
     c.lineTo(2.2, 2.3);
@@ -83,26 +96,46 @@ export class Minimap {
     c.restore();
   }
 
-  private drawPickup(x: number, z: number, group: PickupDef['group']) {
+  private drawPickup(x: number, z: number, group: PickupDef['group'], k = 1) {
     const c = this.ctx;
     const color = GROUP_COLOR[group];
     if (group === 'powerup') {
       // Pulsing halo so power-ups stand out from everything else
       const pulse = 0.5 + 0.5 * Math.sin(this.time * 4);
       c.beginPath();
-      c.arc(x, z, 2.4 + pulse * 1.2, 0, Math.PI * 2);
+      c.arc(x, z, (2.4 + pulse * 1.2) * k, 0, Math.PI * 2);
       c.fillStyle = `rgba(180, 60, 240, ${0.22 + pulse * 0.2})`;
       c.fill();
-      this.star(x, z, 2.3, color);
+      this.star(x, z, 2.3 * k, color);
     } else if (group === 'weapon') {
-      this.diamond(x, z, 1.7, color);
+      this.diamond(x, z, 1.7 * k, color);
     } else if (group === 'health') {
       c.fillStyle = color;
-      c.fillRect(x - 0.55, z - 1.5, 1.1, 3);
-      c.fillRect(x - 1.5, z - 0.55, 3, 1.1);
-    } else {
+      c.fillRect(x - 0.55 * k, z - 1.5 * k, 1.1 * k, 3 * k);
+      c.fillRect(x - 1.5 * k, z - 0.55 * k, 3 * k, 1.1 * k);
+    } else if (!this.round) {
       this.dot(x, z, group === 'armor' ? 1.2 : 0.95, color);
+    } else if (group === 'armor') {
+      this.dot(x, z, 1.1 * k, color); // [phonehud] ammo crates are left off the small radar
     }
+  }
+
+  /** World metres -> canvas pixels. */
+  private toMap(c: CanvasRenderingContext2D) {
+    const s = this.scale;
+    c.setTransform(s, 0, 0, s, this.offset - this.min.x * s, this.offset - this.min.z * s);
+  }
+
+  /** [phonehud] On the round radar, pulls a point that would sit past the rim back onto it. */
+  private pin(x: number, z: number, r: number): [number, number] {
+    if (!this.round) return [x, z];
+    const cx = this.min.x + this.span / 2;
+    const cz = this.min.z + this.span / 2;
+    const max = this.px / 2 / this.scale - r - 0.5;
+    const dx = x - cx;
+    const dz = z - cz;
+    const d = Math.hypot(dx, dz);
+    return d > max ? [cx + (dx / d) * max, cz + (dz / d) * max] : [x, z];
   }
 
   private dot(x: number, z: number, r: number, fill: string) {
@@ -152,8 +185,16 @@ export class Minimap {
     const css = this.canvas.clientWidth;
     if (!css) return false;
     const px = Math.round(css * Math.min(window.devicePixelRatio || 1, 2));
-    if (px !== this.px) {
+    const round = this.box.matches('.brr-touch #minimap');
+    if (px !== this.px || round !== this.round) {
+      this.round = round;
       this.px = this.canvas.width = this.canvas.height = this.base.width = this.base.height = px;
+      // The circle trims the map's corners, so zoom in only a little: walls stay, the corners clip
+      const zoom = round ? 0.9 : 1;
+      this.scale = (px * zoom) / this.span;
+      this.offset = (px * (1 - zoom)) / 2;
+      // Same on-screen marker size as the desktop map (~2.6 css px per metre), within reason
+      this.mk = round ? Math.min(2.6, Math.max(1, 2.6 / ((css * zoom) / this.span))) : 1;
       this.drawBase();
     }
     return true;
@@ -180,11 +221,10 @@ export class Minimap {
   /** The map art: ground, ice, blocks tinted by height, igloos, jump pads. */
   private drawBase() {
     const c = this.base.getContext('2d')!;
-    const s = this.px / this.span;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#eef4f9';
     c.fillRect(0, 0, this.px, this.px);
-    c.setTransform(s, 0, 0, s, -this.min.x * s, -this.min.z * s);
+    this.toMap(c);
 
     c.fillStyle = 'rgba(140, 210, 245, 0.55)';
     for (const ice of this.map.ice) {
@@ -209,7 +249,7 @@ export class Minimap {
       c.strokeStyle = 'rgba(18, 48, 74, 0.35)';
       c.lineWidth = 0.25;
       c.fill();
-      c.stroke();
+      if (!this.round) c.stroke(); // [phonehud] hairline outlines just turn to fuzz on the small radar
     }
 
     for (const d of this.map.domes) {

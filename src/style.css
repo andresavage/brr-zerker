@@ -270,11 +270,13 @@ canvas {
   }
 }
 
+/* [phonehud] Touch: beside the health bar (src/input/touch.css) */
 .brr-touch #pack {
-  top: calc(var(--safe-top, 0px) + 8px);
-  left: calc(var(--safe-left, 0px) + 206px);
+  top: calc(var(--hud-t, 8px) - 2px);
+  left: calc(var(--hud-l, 16px) + var(--hud-bar-w, 150px) + 12px);
   bottom: auto;
-  width: 120px;
+  width: 96px;
+  font-size: 12px;
 }
 
 /* [abilities] Active ability readiness, above the hit counter */

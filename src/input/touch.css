@@ -24,37 +24,124 @@
   --safe-left: env(safe-area-inset-left, 0px);
 }
 
-/* Keep the HUD clear of the notch, the home indicator and the buttons */
-.brr-touch #health {
-  top: calc(var(--safe-top) + 12px);
-  left: calc(var(--safe-left) + 16px);
-  bottom: auto;
+/* [phonehud] Phone HUD layout. Thumbs own the bottom corners and the middle is for aiming, so the HUD lives in
+   the top corners:
+     top-left   you: health (+ Packed ×N beside it), armor, power-up timers, then the kill feed
+     top-centre the pause button, with the fps counter tucked beside it
+     top-right  the match: round radar in the corner; clock, coins and hits to its left; scoreboard below it
+     bottom     weapons (owned only) and speed, centred in the gap between the stick and the buttons
+   Other files place their own pieces with these variables (minimap.css, match.css, buffBar.css, weaponBar.css,
+   account.css, style.css). */
+.brr-touch {
+  --hud-l: calc(var(--safe-left) + 12px);
+  --hud-r: calc(var(--safe-right) + 10px);
+  --hud-t: calc(var(--safe-top) + 8px);
+  --hud-radar: clamp(84px, 22vh, 128px);
+  /* Right edge of the column left of the radar (clock, coins, hits) */
+  --hud-r2: calc(var(--hud-r) + var(--hud-radar) + 8px);
+  --hud-bar-w: 150px;
 }
 
-.brr-touch #scoreboard {
-  top: calc(var(--safe-top) + 80px);
-  right: calc(var(--safe-right) + 16px);
+.brr-touch #health {
+  top: calc(var(--hud-t) + 2px);
+  left: var(--hud-l);
+  bottom: auto;
+  width: var(--hud-bar-w);
+  height: 12px;
+}
+
+.brr-touch #health::after {
+  top: -1px;
+  font-size: 11px;
 }
 
 .brr-touch #feed {
-  top: calc(var(--safe-top) + 36px);
-  left: calc(var(--safe-left) + 16px);
+  top: calc(var(--hud-t) + 52px);
+  left: var(--hud-l);
+  max-width: 34vw;
+  gap: 2px;
+  font-size: 12px;
 }
 
 .brr-touch #fps {
-  top: calc(var(--safe-top) + 12px);
-  right: calc(var(--safe-right) + 16px);
+  top: calc(var(--hud-t) + 16px);
+  left: calc(50% + 30px);
+  right: auto;
+  font-size: 10px;
 }
 
 .brr-touch #hits {
-  top: calc(var(--safe-top) + 32px);
-  right: calc(var(--safe-right) + 16px);
+  top: calc(var(--hud-t) + 70px);
+  right: var(--hud-r2);
   bottom: auto;
+  font-size: 13px;
 }
 
+.brr-touch #scoreboard {
+  top: calc(var(--hud-t) + var(--hud-radar) + 6px);
+  right: var(--hud-r);
+  max-width: 30vw;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+}
+
+.brr-touch #scoreboard > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Under the weapons, in the same gap */
 .brr-touch #speed {
-  bottom: calc(var(--safe-bottom) + 10px);
-  font-size: 15px;
+  left: calc(var(--safe-left) + 176px);
+  right: calc(var(--safe-right) + 296px);
+  bottom: calc(var(--safe-bottom) + 4px);
+  transform: none;
+  text-align: center;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+/* Phones: the scoreboard stops above the Dodge button (the top rows are the leaders) */
+@media (max-height: 520px) {
+  .brr-touch #scoreboard {
+    max-height: calc(5 * 1.35em);
+  }
+}
+
+/* Tablets: the same layout with room to breathe */
+@media (min-height: 600px) {
+  .brr-touch {
+    --hud-l: calc(var(--safe-left) + 16px);
+    --hud-r: calc(var(--safe-right) + 16px);
+    --hud-t: calc(var(--safe-top) + 12px);
+    --hud-bar-w: 200px;
+  }
+
+  .brr-touch #health {
+    height: 14px;
+  }
+
+  .brr-touch #health::after {
+    font-size: 12px;
+  }
+
+  .brr-touch #feed {
+    top: calc(var(--hud-t) + 64px);
+    font-size: 14px;
+  }
+
+  .brr-touch #scoreboard {
+    font-size: 14px;
+  }
+
+  .brr-touch #hits {
+    top: calc(var(--hud-t) + 84px);
+    font-size: 15px;
+  }
 }
 
 .brr-touch #overlay {
@@ -218,9 +305,9 @@
 .touch-pause {
   top: calc(var(--safe-top) + 8px);
   left: 50%;
-  width: 48px;
-  height: 48px;
-  margin-left: -24px;
+  width: 44px;
+  height: 44px;
+  margin-left: -22px;
   font-size: 14px;
   letter-spacing: -0.1em;
 }
