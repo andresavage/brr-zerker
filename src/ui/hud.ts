@@ -1,3 +1,5 @@
+import { FrozenScreen } from './frozenScreen'; // [santa]
+
 const FEED_SECONDS = 5;
 const FEED_MAX = 5;
 
@@ -13,7 +15,6 @@ export class Hud {
   private readonly playerCount = document.querySelector<HTMLElement>('#player-count')!;
   private readonly health = document.querySelector<HTMLElement>('#health')!;
   private readonly healthFill = document.querySelector<HTMLElement>('#health-fill')!;
-  private readonly frozen = document.querySelector<HTMLElement>('#frozen')!;
   private readonly scoreboard = document.querySelector<HTMLElement>('#scoreboard')!;
   /** Overheal (temporary health above max), drawn over the normal fill. */
   private readonly healthOver = document.createElement('div');
@@ -41,6 +42,8 @@ export class Hud {
   private elapsed = 0;
 
   private readonly root = document.querySelector<HTMLElement>('#hud')!;
+  /** [santa] The crying-Santa screen while you're frozen (replaces the old #frozen banner, which stays hidden). */
+  private readonly frozenScreen = new FrozenScreen(this.root);
 
   constructor() {
     this.healthOver.id = 'health-over';
@@ -185,12 +188,11 @@ export class Hud {
   }
 
   showFrozen(by: string) {
-    this.frozen.textContent = `Frozen by ${by}! Thawing…`;
-    this.frozen.hidden = false;
+    this.frozenScreen.show(by); // [santa]
   }
 
   hideFrozen() {
-    this.frozen.hidden = true;
+    this.frozenScreen.hide(); // [santa]
   }
 
   setScores(rows: { name: string; score: number; me: boolean }[]) {

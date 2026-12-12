@@ -2,7 +2,7 @@
 // Weapons point down -z (the way a player faces), so they can be reused as held weapons.
 
 import * as THREE from 'three';
-import type { PickupKind } from '../content/pickups';
+import type { PickupKind, WeaponId } from '../content/pickups';
 import { lumpy, mat, part } from './characters/parts';
 
 const glows = new Map<string, THREE.MeshBasicMaterial>();
@@ -182,5 +182,16 @@ const BUILDERS: Record<PickupKind, Builder> = {
 export function buildPickupModel(kind: PickupKind): THREE.Group {
   const g = new THREE.Group();
   BUILDERS[kind](g);
+  return g;
+}
+
+/**
+ * [viewmodel] A weapon as held in a hand: the pickup model, or a packed snowball for the Snowball.
+ * Points down -z like the pickups; the grip sits near the origin.
+ */
+export function buildWeaponModel(id: WeaponId): THREE.Group {
+  if (id !== 'snowball') return buildPickupModel(id);
+  const g = new THREE.Group();
+  part(g, lumpy(0.11, 1, 0.12, 305), SNOW(), {});
   return g;
 }
