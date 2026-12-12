@@ -11,6 +11,8 @@ export interface InputDevice {
   pitch: number;
   /** One tick of input. Consumes one-shot actions (dodge, fire), so call it once per simulation tick. */
   sample(): InputFrame;
+  /** Start play from a click or tap handler: pointer lock on desktop, controls on touch. */
+  activate(): void;
   /** Play started (true) or paused (false): pointer lock on desktop, the tap-to-play overlay on touch. */
   onActiveChange?: (active: boolean) => void;
 }

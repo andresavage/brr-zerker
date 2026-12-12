@@ -1,0 +1,177 @@
+.start-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.start-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(100%, 380px);
+}
+
+/* ---- Title ---- */
+
+.start-title {
+  margin: 0;
+  font-size: clamp(34px, 13vw, 92px);
+  font-weight: 900;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  color: var(--ui-snow);
+  text-shadow:
+    0 3px 0 var(--ui-ice-deep),
+    0 6px 0 var(--ui-ice-dark),
+    0 10px 18px rgba(15, 79, 128, 0.45);
+  transform: rotate(-4deg);
+  animation: title-shiver 4s ease-in-out infinite;
+  white-space: nowrap;
+}
+
+.start-title-brr {
+  color: var(--ui-ice);
+}
+
+.start-title-dash {
+  opacity: 0.6;
+}
+
+@keyframes title-shiver {
+  0%, 86%, 100% { transform: rotate(-4deg); }
+  88% { transform: rotate(-4deg) translateX(-3px); }
+  90% { transform: rotate(-4deg) translateX(3px); }
+  92% { transform: rotate(-4deg) translateX(-2px); }
+  94% { transform: rotate(-4deg) translateX(2px); }
+}
+
+.start-tagline {
+  margin: 18px 0 24px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ui-ink-soft);
+}
+
+/* ---- Form ---- */
+
+.start-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  padding: 18px;
+  box-sizing: border-box;
+}
+
+.start-name {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.start-name-row {
+  display: flex;
+  gap: 8px;
+}
+
+.start-name input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 17px; /* ≥16px stops iOS zooming in on focus */
+  font-weight: 700;
+  color: var(--ui-ink);
+  background: var(--ui-snow);
+  border: 2px solid var(--ui-line);
+  border-radius: 12px;
+  outline: none;
+  user-select: text;
+}
+
+.start-name input:focus {
+  border-color: var(--ui-ice);
+}
+
+.start-dice {
+  flex: none;
+  width: 44px;
+  padding: 0;
+  font-size: 20px;
+}
+
+.start-secondary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.start-footer {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ui-ink-soft);
+}
+
+.start-footer kbd {
+  padding: 1px 6px;
+  font: inherit;
+  font-size: 12px;
+  background: var(--ui-frost);
+  border: 1px solid #c3d6e5;
+  border-radius: 6px;
+}
+
+/* Touch devices have no Enter/Esc to mention. */
+@media (pointer: coarse) {
+  .start-footer {
+    display: none;
+  }
+}
+
+/* Phones in landscape: little height, so put title and form side by side. */
+@media (max-height: 520px) and (orientation: landscape) {
+  .start-card {
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    column-gap: 40px;
+    width: min(100%, 780px);
+  }
+
+  .start-title {
+    flex: 0 1 auto;
+    font-size: clamp(40px, 8vw, 68px);
+    text-align: center;
+  }
+
+  /* Stack as BRR- / ZERKER so the title fits beside the form */
+  .start-title-zerker {
+    display: block;
+  }
+
+  .start-tagline {
+    display: none;
+  }
+
+  .start-form {
+    flex: 1 1 300px;
+    max-width: 360px;
+    padding: 14px;
+    gap: 10px;
+  }
+
+  .start-form .ui-btn-primary {
+    min-height: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-title {
+    animation: none;
+  }
+}

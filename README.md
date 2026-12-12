@@ -45,7 +45,6 @@ src/ui/                  HTML HUD, player name/room/color
 src/account/             Optional login (Auth0) + coins: overlay panel, HUD counter, API client
 server/                  Accounts + coins API (Node, Hono, node:sqlite); own package.json and Dockerfile
 docs/SPEC.md             Game spec
-preview.html             Dev-only character turntable (http://localhost:5173/preview.html?view=front)
 docs/AUTH.md             Accounts setup: Auth0, env vars, running and deploying the API
 ```
 

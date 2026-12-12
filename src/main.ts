@@ -15,13 +15,15 @@ import { createSky } from './render/sky';
 import { SnowballView } from './render/snowballView';
 import { Arena } from './sim/arena';
 import { COMBAT, Combat } from './sim/combat';
-import { parseCharacterKind } from './sim/characters';
 import { TICK } from './sim/constants';
 import { Player } from './sim/player';
 import { Snowballs } from './sim/snowballs';
-import { CharacterSelect } from './ui/characterSelect';
 import { Hud } from './ui/hud';
-import { playerColor, playerName, roomFromUrl } from './ui/identity';
+import { lookFromLoadout, parseLook } from './content/look';
+import { roomFromUrl } from './ui/identity';
+import { loadLoadout } from './ui/loadout';
+import { createMenus } from './ui/menus';
+import { loadName, saveName } from './ui/playerName';
 
 const HORIZONTAL_FOV = 100;
 const MAX_FRAME_TIME = 0.25;
@@ -54,13 +56,17 @@ account.init(); // [account] coin counter + optional login (hidden without VITE_
 // Input device: on-screen touch controls on phones and tablets, keyboard + mouse everywhere else
 const input: InputDevice = isTouchDevice() ? new TouchControls(renderer.domElement) : new KeyboardMouse(renderer.domElement);
 input.yaw = player.yaw;
-input.onActiveChange = (active) => hud.setLocked(active);
+let inputActive = false;
+input.onActiveChange = (active) => (inputActive = active);
 
 // Multiplayer: everyone with the same link joins the same peer-to-peer room
-const name = playerName();
+// Name and loadout come from the start screen and locker; these are the saved ones until Play is pressed
+let name = loadName();
+// Save a first-visit random name so the start screen shows the same one
+saveName(name);
+let look = lookFromLoadout(loadLoadout());
 const roomId = roomFromUrl();
 hud.showRoom(roomId, location.href);
-const characterSelect = new CharacterSelect(document.querySelector('#character-select')!);
 
 const remotes = new Map<string, { remote: RemotePlayer; view: PlayerView }>();
 const colliderOwners = new Map<number, string>();
@@ -88,7 +94,7 @@ function remoteFor(peerId: string) {
   let entry = remotes.get(peerId);
   if (!entry) {
     const remote = new RemotePlayer(peerId, 'Player', arena);
-    const view = new PlayerView(remote.name, playerColor(peerId), 'snowman');
+    const view = new PlayerView(remote.name, parseLook(null));
     scene.add(view.group);
     colliderOwners.set(remote.collider.handle, peerId);
     remotes.set(peerId, (entry = { remote, view }));
@@ -100,7 +106,7 @@ const nameOf = (peerId: string) => (peerId === session.selfId ? 'you' : (remotes
 
 const session = new Session(
   roomId,
-  { name, character: characterSelect.kind },
+  { name, look },
   {
     onPeerJoin(peerId) {
       remoteFor(peerId);
@@ -127,7 +133,7 @@ const session = new Session(
       hud.feed(`${remote.name} joined`);
       if (!scores.has(peerId)) scores.set(peerId, 0);
       showScores();
-      view.setCharacter(parseCharacterKind(hello.character));
+      view.setLook(parseLook(hello.look));
       if (!greeted.has(peerId)) hud.feed(`${remote.name} joined`);
       greeted.add(peerId);
     },
@@ -163,7 +169,17 @@ const session = new Session(
 
 hud.setHealth(combat.health);
 showScores();
-characterSelect.onChange = (character) => session.sendHello({ name, character });
+const menus = createMenus({
+  onPlay(chosenName, loadout) {
+    name = chosenName;
+    look = lookFromLoadout(loadout);
+    session.sendHello({ name, look });
+    showScores();
+    // Called from the Ready click/tap, so pointer lock and fullscreen are allowed
+    input.activate();
+  },
+  onParty: (button) => hud.copyInvite(button),
+});
 
 // Lets automated browser tests inspect the multiplayer state; stripped from production builds
 if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat } });
@@ -189,6 +205,10 @@ function aimDirection(yaw: number, pitch: number) {
   const cos = Math.cos(pitch);
   return aim.set(-Math.sin(yaw) * cos, Math.sin(pitch), -Math.cos(yaw) * cos);
 }
+
+const ORBIT_RADIUS = 22;
+const ORBIT_SPEED = 0.08;
+let orbitAngle = 0;
 
 const timer = new THREE.Timer();
 timer.connect(document);
@@ -254,9 +274,18 @@ renderer.setAnimationLoop((time) => {
   }
 
   const alpha = accumulator / TICK;
-  camera.position.lerpVectors(previousEye, eye, alpha);
-  // Look uses the latest mouse input rather than the last tick, so aiming never lags
-  camera.rotation.set(input.pitch, input.yaw, 0);
+  hud.setLocked(inputActive || menus.open);
+  hud.setVisible(!menus.open);
+  if (menus.open) {
+    // Slow orbit over the arena behind the start screen and locker
+    orbitAngle += ORBIT_SPEED * frameTime;
+    camera.position.set(Math.sin(orbitAngle) * ORBIT_RADIUS, 9, Math.cos(orbitAngle) * ORBIT_RADIUS);
+    camera.lookAt(0, 1.5, 0);
+  } else {
+    camera.position.lerpVectors(previousEye, eye, alpha);
+    // Look uses the latest mouse input rather than the last tick, so aiming never lags
+    camera.rotation.set(input.pitch, input.yaw, 0);
+  }
   const now = performance.now();
   for (const { remote, view } of remotes.values()) {
     remote.sample(now);

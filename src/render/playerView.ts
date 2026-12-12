@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { CHARACTERS, type CharacterKind, createCharacterModel, disposeModel } from './characters';
-import type { Swing } from './characters/parts';
+import { buildCharacter, disposeCharacter, type Look } from './characters';
 
 /** What the view needs from a player each frame; `RemotePlayer` provides it. */
 export interface PlayerPose {
@@ -18,17 +17,21 @@ const FULL_WALK_SPEED = 6;
 const TELEPORT_DISTANCE = 3;
 const CROUCH_SCALE = 0.65;
 const LABEL_GAP = 0.45;
+/** One walk cycle per this many meters, with a hop per footfall. */
+const GAIT = { stride: 1.1, bounce: 0.07, roll: 0.06, lean: 0.1 };
 
-/** Another player's character model, with a scarf in their color, a name tag, and idle/walk animation. */
+const sameLook = (a: Look, b: Look) =>
+  a.character === b.character && a.skin === b.skin && a.hat === b.hat && a.neck === b.neck;
+
+/** Another player's character, wearing their loadout, with a name tag and idle/walk animation. */
 export class PlayerView {
   readonly group = new THREE.Group();
   /** Yaw and crouch squash. */
   private readonly body = new THREE.Group();
   private readonly label: THREE.Sprite;
-  private readonly color: number;
-  private kind: CharacterKind;
+  private look: Look;
   private model!: THREE.Group;
-  private limbs: { pivot: THREE.Object3D; swing: Swing }[] = [];
+  private height = 1.8;
 
   private readonly lastPosition = new THREE.Vector3();
   private hasLastPosition = false;
@@ -39,9 +42,8 @@ export class PlayerView {
   /** Offsets the idle bob so players standing together don't breathe in sync. */
   private readonly idleOffset = Math.random() * 10;
 
-  constructor(name: string, color: number, kind: CharacterKind) {
-    this.color = color;
-    this.kind = kind;
+  constructor(name: string, look: Look) {
+    this.look = look;
     this.group.add(this.body);
 
     this.label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true }));
@@ -51,16 +53,12 @@ export class PlayerView {
     this.buildModel();
   }
 
-  get character() {
-    return this.kind;
-  }
-
-  /** Swaps the character model, keeping the name tag. */
-  setCharacter(kind: CharacterKind) {
-    if (kind === this.kind) return;
-    this.kind = kind;
+  /** Swaps the model when the player changes character, skin or cosmetics. */
+  setLook(look: Look) {
+    if (sameLook(look, this.look)) return;
+    this.look = look;
     this.body.remove(this.model);
-    disposeModel(this.model);
+    disposeCharacter(this.model);
     this.buildModel();
   }
 
@@ -103,35 +101,26 @@ export class PlayerView {
     this.hasLastPosition = pose.visible;
     if (dt > 0) this.speed = THREE.MathUtils.damp(this.speed, distance / dt, 10, dt);
 
-    const { gait } = CHARACTERS[this.kind];
-    this.phase = (this.phase + (distance / gait.stride) * Math.PI * 2) % (Math.PI * 2);
+    this.phase = (this.phase + (distance / GAIT.stride) * Math.PI * 2) % (Math.PI * 2);
     const walk = Math.min(this.speed / FULL_WALK_SPEED, 1);
-    const step = Math.sin(this.phase);
     const idle = Math.sin((now + this.idleOffset) * 2.2) * (1 - walk);
 
     this.crouch = THREE.MathUtils.damp(this.crouch, pose.crouching ? CROUCH_SCALE : 1, 18, dt || 1);
     this.body.scale.y = this.crouch;
-    this.label.position.y = CHARACTERS[this.kind].height * this.crouch + LABEL_GAP;
+    this.label.position.y = this.height * this.crouch + LABEL_GAP;
 
     const model = this.model;
     // Two hops per cycle, one per footfall
-    model.position.y = Math.abs(Math.cos(this.phase)) * gait.bounce * walk;
-    model.rotation.z = step * gait.roll * walk;
-    model.rotation.x = -gait.lean * walk;
+    model.position.y = Math.abs(Math.cos(this.phase)) * GAIT.bounce * walk;
+    model.rotation.z = Math.sin(this.phase) * GAIT.roll * walk;
+    model.rotation.x = -GAIT.lean * walk;
     model.scale.set(1 - idle * 0.012, 1 + idle * 0.02, 1 - idle * 0.012);
-    for (const { pivot, swing } of this.limbs) {
-      pivot.rotation[swing.axis] = step * swing.amount * walk + idle * 0.04 * Math.sign(swing.amount);
-    }
   }
 
   private buildModel() {
-    this.model = createCharacterModel(this.kind, this.color);
+    this.model = buildCharacter(this.look);
     this.body.add(this.model);
-    this.limbs = [];
-    this.model.traverse((object) => {
-      const swing = object.userData.swing as Swing | undefined;
-      if (swing) this.limbs.push({ pivot: object, swing });
-    });
-    this.label.position.y = CHARACTERS[this.kind].height * this.crouch + LABEL_GAP;
+    this.height = new THREE.Box3().setFromObject(this.model).max.y || 1.8;
+    this.label.position.y = this.height * this.crouch + LABEL_GAP;
   }
 }

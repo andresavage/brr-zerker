@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Hello } from './protocol';
 
+const PENGUIN = { character: 'penguin', skin: 'classic', hat: 'none', neck: 'none' } as const;
+const BEAR = { character: 'bear', skin: 'classic', hat: 'none', neck: 'none' } as const;
+
 interface FakeAction {
   send: ReturnType<typeof vi.fn>;
   receive?: (data: unknown, meta: { peerId: string }) => void;
@@ -41,15 +44,15 @@ const events = () => ({
 describe('Session hello', () => {
   beforeEach(() => fake.actions.clear());
 
-  it('greets each new peer with the current name and character', () => {
-    const session = new Session('room', { name: 'Ana', character: 'penguin' }, events());
+  it('greets each new peer with the current name and look', () => {
+    const session = new Session('room', { name: 'Ana', look: PENGUIN }, events());
     const hello = fake.actions.get('hello')!;
 
     fake.peerJoin!({ peerId: 'p1' });
-    expect(hello.send).toHaveBeenLastCalledWith({ name: 'Ana', character: 'penguin' }, { target: 'p1' });
+    expect(hello.send).toHaveBeenLastCalledWith({ name: 'Ana', look: PENGUIN }, { target: 'p1' });
 
     // Switching character re-announces to everyone, and later joiners get the new one
-    const switched: Hello = { name: 'Ana', character: 'polarBear' };
+    const switched: Hello = { name: 'Ana', look: BEAR };
     session.sendHello(switched);
     expect(hello.send).toHaveBeenLastCalledWith(switched);
     fake.peerJoin!({ peerId: 'p2' });
@@ -58,8 +61,8 @@ describe('Session hello', () => {
 
   it('passes incoming hellos through for validation by the caller', () => {
     const handlers = events();
-    new Session('room', { name: 'Ana', character: 'snowman' }, handlers);
-    fake.actions.get('hello')!.receive!({ name: 'Bo', character: 'yeti' }, { peerId: 'p1' });
-    expect(handlers.onHello).toHaveBeenCalledWith('p1', { name: 'Bo', character: 'yeti' });
+    new Session('room', { name: 'Ana', look: PENGUIN }, handlers);
+    fake.actions.get('hello')!.receive!({ name: 'Bo', look: { character: 'yeti' } }, { peerId: 'p1' });
+    expect(handlers.onHello).toHaveBeenCalledWith('p1', { name: 'Bo', look: { character: 'yeti' } });
   });
 });

@@ -65,13 +65,19 @@ export class KeyboardMouse implements InputDevice {
     return frame;
   }
 
+  activate() {
+    if (!this.locked) this.lock();
+  }
+
   private lock() {
     // Raw mouse input skips OS pointer acceleration where the browser supports it; others reject or throw
+    // A failed lock (e.g. the window lost focus) just leaves the resume screen up
+    const retry = () => (this.target.requestPointerLock() as Promise<void> | undefined)?.catch(() => {});
     try {
       const request = this.target.requestPointerLock({ unadjustedMovement: true }) as Promise<void> | undefined;
-      request?.catch(() => this.target.requestPointerLock());
+      request?.catch(retry);
     } catch {
-      this.target.requestPointerLock();
+      retry();
     }
   }
 

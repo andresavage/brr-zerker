@@ -1,50 +1,47 @@
-import type * as THREE from 'three';
-import type { CharacterKind } from '../../sim/characters';
-import { mergeByMaterial } from './parts';
-import { createPenguin } from './penguin';
-import { createPolarBear } from './polarBear';
-import { createSnowman } from './snowman';
+import * as THREE from 'three';
+import { getCharacter, getSkin, type CharacterId, type Skin } from '../../content/characters';
+import type { Anchor, Built } from './parts';
+import { buildPenguin } from './penguin';
+import { buildBear } from './bear';
+import { buildSnowman } from './snowman';
+import { buildTrapper, TRAPPERS } from './trapper';
+import { buildHat, buildNeck } from './wearables';
 
-export type { CharacterKind } from '../../sim/characters';
-export { disposeModel } from './parts';
-
-/** How a character moves when walking. Angles in radians, distances in meters. */
-export interface Gait {
-  /** Meters traveled per full step cycle (left + right). */
-  stride: number;
-  /** Side-to-side rock (the penguin waddle). */
-  roll: number;
-  /** Hop height at each step. */
-  bounce: number;
-  /** Forward lean at full speed. */
-  lean: number;
+export interface Look {
+  character: CharacterId;
+  skin: string;
+  hat: string;
+  neck: string;
 }
 
-export interface CharacterInfo {
-  /** Top of the head, for placing the name tag. */
-  height: number;
-  gait: Gait;
+const BUILDERS: Record<CharacterId, (s: Skin) => Built> = {
+  penguin: buildPenguin,
+  bear: buildBear,
+  snowman: buildSnowman,
+  flint: (s) => buildTrapper(s, TRAPPERS.flint),
+  pelt: (s) => buildTrapper(s, TRAPPERS.pelt),
+  ridge: (s) => buildTrapper(s, TRAPPERS.ridge),
+};
+
+function attach(root: THREE.Group, item: THREE.Group | null, at: Anchor) {
+  if (!item) return;
+  item.position.set(...at.pos);
+  item.scale.setScalar(at.w);
+  root.add(item);
 }
 
-export const CHARACTERS: Record<CharacterKind, CharacterInfo> = {
-  penguin: { height: 1.46, gait: { stride: 1.1, roll: 0.2, bounce: 0.05, lean: 0.12 } },
-  polarBear: { height: 1.87, gait: { stride: 2.2, roll: 0.06, bounce: 0.05, lean: 0.14 } },
-  snowman: { height: 1.81, gait: { stride: 1.8, roll: 0.1, bounce: 0.1, lean: 0.1 } },
-};
+/** A complete character model wearing the given skin and cosmetics. */
+export function buildCharacter(look: Look): THREE.Group {
+  const skin = getSkin(getCharacter(look.character), look.skin);
+  const built = BUILDERS[look.character](skin);
+  attach(built.root, buildHat(look.hat), built.head);
+  attach(built.root, buildNeck(look.neck), built.neck);
+  return built.root;
+}
 
-const BUILDERS: Record<CharacterKind, (color: number) => THREE.Group> = {
-  penguin: createPenguin,
-  polarBear: createPolarBear,
-  snowman: createSnowman,
-};
-
-/**
- * A low-poly character model built from primitives, wearing a scarf in `color`. Faces -Z with its feet at y = 0.
- * Limbs that swing while walking are groups with `userData.swing` (see `Swing` in ./parts).
- */
-export function createCharacterModel(kind: CharacterKind, color: number): THREE.Group {
-  const model = BUILDERS[kind](color);
-  model.name = kind;
-  mergeByMaterial(model);
-  return model;
+/** Free a model's geometry. Materials are shared and stay alive. */
+export function disposeCharacter(model: THREE.Object3D) {
+  model.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.geometry.dispose();
+  });
 }

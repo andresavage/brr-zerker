@@ -15,26 +15,38 @@ export class Hud {
   private readonly healthFill = document.querySelector<HTMLElement>('#health-fill')!;
   private readonly frozen = document.querySelector<HTMLElement>('#frozen')!;
   private readonly scoreboard = document.querySelector<HTMLElement>('#scoreboard')!;
+  private inviteLink = location.href;
   private frames = 0;
   private elapsed = 0;
+
+  private readonly root = document.querySelector<HTMLElement>('#hud')!;
+
+  /** The in-game HUD hides behind the start screen and locker. */
+  setVisible(visible: boolean) {
+    this.root.hidden = !visible;
+  }
 
   setLocked(locked: boolean) {
     this.overlay.hidden = locked;
   }
 
   showRoom(roomId: string, link: string) {
+    this.inviteLink = link;
     document.querySelector('#room-id')!.textContent = roomId;
     const invite = document.querySelector<HTMLButtonElement>('#invite')!;
-    invite.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(link);
-        invite.textContent = 'Link copied!';
-      } catch {
-        // Clipboard needs a secure context; fall back to letting the player copy it by hand
-        window.prompt('Copy this invite link', link);
-      }
-    });
+    invite.addEventListener('click', () => this.copyInvite(invite));
     this.setPlayerCount(1);
+  }
+
+  /** Copies the room link (the page URL) so friends land in the same match. */
+  async copyInvite(button: HTMLButtonElement) {
+    try {
+      await navigator.clipboard.writeText(this.inviteLink);
+      button.textContent = 'Link copied!';
+    } catch {
+      // Clipboard needs a secure context; fall back to letting the player copy it by hand
+      window.prompt('Copy this invite link', this.inviteLink);
+    }
   }
 
   setPlayerCount(count: number) {

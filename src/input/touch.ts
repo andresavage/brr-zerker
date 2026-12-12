@@ -107,13 +107,20 @@ export class TouchControls implements InputDevice {
     // iOS Safari: no pinch zoom, no rubber-band scrolling, no double-tap zoom
     const prevent = (e: Event) => e.preventDefault();
     for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(type, prevent);
-    document.addEventListener('touchmove', prevent, options);
+    // Menus (start screen, locker) may scroll on small phones
+    document.addEventListener('touchmove', (e) => {
+      if (!(e.target instanceof Element && e.target.closest('.ui-overlay'))) e.preventDefault();
+    }, options);
     document.addEventListener('dblclick', prevent);
     document.addEventListener('contextmenu', prevent);
 
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.setActive(false);
     });
+  }
+
+  activate() {
+    this.setActive(true);
   }
 
   sample(): InputFrame {
