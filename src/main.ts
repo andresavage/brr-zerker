@@ -186,7 +186,8 @@ const menus = createMenus({
 });
 
 // Lets automated browser tests inspect the multiplayer state; stripped from production builds
-if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat } });
+// [visualfix] input lets test scripts turn the local player (dev builds only)
+if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat, input } });
 
 function fitToWindow() {
   camera.aspect = window.innerWidth / window.innerHeight;

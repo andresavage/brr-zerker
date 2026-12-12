@@ -44,7 +44,7 @@ const players = ids.map((character, i) => {
 });
 
 const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-camera.position.set(0, 1.9, -11);
+camera.position.set(0, 1.9, -Number(params.get('dist') ?? 11));
 camera.lookAt(0, 1, 0);
 
 function resize() {
