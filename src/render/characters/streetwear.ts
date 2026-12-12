@@ -146,7 +146,7 @@ export function buildJacket(
   return g;
 }
 
-function radiusAt(profile: [number, number][], y: number): number {
+export function radiusAt(profile: [number, number][], y: number): number {
   for (let i = 1; i < profile.length; i++) {
     const [ya, ra] = profile[i - 1];
     const [yb, rb] = profile[i];
