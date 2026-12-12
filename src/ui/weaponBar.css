@@ -87,3 +87,11 @@
 .brr-touch .weapon-key {
   display: none;
 }
+
+@media (min-height: 600px) {
+  .brr-touch #weapon-bar {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}

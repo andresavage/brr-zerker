@@ -71,7 +71,7 @@
 }
 
 .brr-touch #hits {
-  top: calc(var(--hud-t) + 70px);
+  top: calc(var(--hud-t) + 74px);
   right: var(--hud-r2);
   bottom: auto;
   font-size: 13px;
@@ -139,8 +139,15 @@
   }
 
   .brr-touch #hits {
-    top: calc(var(--hud-t) + 84px);
+    top: calc(var(--hud-t) + 94px);
     font-size: 15px;
+  }
+
+  /* Plenty of room between the thumbs: back to the true centre */
+  .brr-touch #speed {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
   }
 }
 
