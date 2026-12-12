@@ -161,10 +161,12 @@ export class TouchControls implements InputDevice {
       }
       const button = (target?.closest('[data-button]') as HTMLElement | null)?.dataset.button as Button | undefined;
       let role: Role;
+      // [pwafix] the layer's own width: window.innerWidth can be stale in a Home Screen app after rotating
+      const width = this.root.clientWidth || window.innerWidth;
       if (button) {
         role = button;
         this.press(button);
-      } else if (touch.clientX < window.innerWidth / 2 && !this.hasRole('stick')) {
+      } else if (touch.clientX < width / 2 && !this.hasRole('stick')) {
         role = 'stick';
         this.stickCenter = { x: touch.clientX, y: touch.clientY };
         this.base.classList.remove('idle');
@@ -187,7 +189,8 @@ export class TouchControls implements InputDevice {
         this.moveStick(touch.clientX, touch.clientY);
       } else {
         // Look, and drag-aim from any button (holding Jump or Fire while turning is how you air strafe)
-        const look = lookDelta(touch.clientX - last.x, touch.clientY - last.y, window.innerHeight);
+        const height = this.root.clientHeight || window.innerHeight; // [pwafix] not the possibly stale innerHeight
+        const look = lookDelta(touch.clientX - last.x, touch.clientY - last.y, height);
         this.yaw += look.yaw;
         this.pitch = clampPitch(this.pitch + look.pitch);
       }
@@ -295,7 +298,10 @@ export class TouchControls implements InputDevice {
     if (!keys) return;
     keys.textContent = HINTS;
     const doc = document as FullscreenDocument;
-    const standalone = matchMedia('(display-mode: standalone)').matches;
+    // [pwafix] iOS reports a Home Screen app as standalone (navigator.standalone); Android honours display: fullscreen
+    const standalone =
+      matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (!doc.fullscreenEnabled && !doc.webkitFullscreenEnabled && !standalone) {
       // iPhone Safari has no element fullscreen; a home screen web app gets the whole screen instead
       const tip = document.createElement('p');

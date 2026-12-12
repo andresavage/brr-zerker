@@ -11,6 +11,19 @@ canvas {
   display: block;
 }
 
+/* [pwafix] The game canvas fills the same fixed full-screen box as the HUD and touch layer (notch and home indicator
+   included, via viewport-fit=cover), and main.ts sizes its drawing buffer from this box, never from window.inner*. */
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#app > canvas {
+  width: 100%;
+  height: 100%;
+}
+
 #hud {
   position: fixed;
   inset: 0;
