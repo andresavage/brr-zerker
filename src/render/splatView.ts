@@ -57,13 +57,15 @@ export class SplatView {
   constructor(scene: THREE.Scene) {
     this.chunks = new THREE.InstancedMesh(
       new THREE.IcosahedronGeometry(CHUNK_RADIUS, 0),
-      new THREE.MeshLambertMaterial({ color: 0xf6faff }),
+      // Emissive lift keeps chunks reading as bright snow rather than grey rocks on their shaded side
+      new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x8a96a6 }),
       MAX_CHUNKS,
     );
     this.decals = new THREE.InstancedMesh(
       splatGeometry(),
       new THREE.MeshLambertMaterial({
         color: 0xffffff,
+        emissive: 0x55606c,
         polygonOffset: true,
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
@@ -76,7 +78,6 @@ export class SplatView {
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       scene.add(mesh);
     }
-    this.decals.receiveShadow = true;
   }
 
   /** A snowball hit a wall or the floor: snow flies off the surface and leaves a splat mark. */
@@ -87,7 +88,7 @@ export class SplatView {
 
   /** A snowball hit a player: a rounder puff of snow, no mark. */
   puff(point: THREE.Vector3, normal: THREE.Vector3) {
-    this.burst(point, normal, 16, 1.8, 2.6, 1.3, -Infinity);
+    this.burst(point, normal, 16, 1.8, 2.6, 1.1, -Infinity);
   }
 
   /** Advance and draw. Call once per rendered frame. */
