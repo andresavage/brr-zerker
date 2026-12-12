@@ -47,6 +47,7 @@ import { matchSettings, spreadSpawn, standings, clockMs, type MatchState } from 
 import { MatchSync } from './net/matchSync'; // [match]
 import { MatchHud } from './ui/matchHud'; // [match]
 import { Viewmodel } from './render/viewmodel'; // [viewmodel]
+import { CanvasFit, verticalFov } from './render/canvasFit'; // [pwafix]
 
 
 const HORIZONTAL_FOV = 100;
@@ -609,16 +610,19 @@ if (import.meta.env.DEV) Object.assign(window, { brrFx: { sfx, splats, snowballs
 if (import.meta.env.DEV) Object.assign(window, { brrWeapons: { arsenal } }); // [weapons]
 if (import.meta.env.DEV) Object.assign(window, { brrViewmodel: viewmodel }); // [viewmodel]
 
-function fitToWindow() {
-  camera.aspect = window.innerWidth / window.innerHeight;
+// [pwafix] Size from the canvas's fixed full-screen container (#app), not window.inner*, which an iOS Home Screen app
+// reports stale at launch and after rotating. Re-checked on resize/rotate/visualViewport/pageshow and every frame.
+const appEl = document.querySelector<HTMLElement>('#app')!; // [pwafix]
+const fit = new CanvasFit(appEl, (width, height, ratio) => { // [pwafix]
+  camera.aspect = width / height;
   // Keep the horizontal FOV fixed, as arena shooters do, so wider screens see more instead of zooming in
-  const halfWidth = Math.tan(THREE.MathUtils.degToRad(HORIZONTAL_FOV) / 2);
-  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(halfWidth / camera.aspect));
+  camera.fov = verticalFov(HORIZONTAL_FOV, camera.aspect); // [pwafix]
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-}
-fitToWindow();
-window.addEventListener('resize', fitToWindow);
+  renderer.setPixelRatio(ratio); // [pwafix]
+  renderer.setSize(width, height, false); // [pwafix] CSS keeps the canvas at 100% of #app
+});
+fit.check(); // [pwafix]
+fit.listen(appEl); // [pwafix]
 
 const eye = player.eye(new THREE.Vector3());
 const previousEye = eye.clone();
@@ -640,6 +644,7 @@ timer.connect(document);
 let accumulator = 0;
 
 renderer.setAnimationLoop((time) => {
+  fit.check(); // [pwafix] before any DOM writes this frame, so the read doesn't force a layout; no-op when unchanged
   timer.update(time);
   const frameTime = Math.min(timer.getDelta(), MAX_FRAME_TIME);
 
@@ -786,7 +791,7 @@ renderer.setAnimationLoop((time) => {
     frameTime,
     { weapon: arsenal.current, speed: Math.hypot(player.velocity.x, player.velocity.z), grounded: player.grounded, yaw: input.yaw, pitch: input.pitch },
     camera.aspect,
-    input instanceof TouchControls || Math.min(window.innerWidth, window.innerHeight) < 500,
+    input instanceof TouchControls || Math.min(fit.width, fit.height) < 500, // [pwafix] measured size, not window.inner*
   );
   viewmodel.render(renderer);
 });
