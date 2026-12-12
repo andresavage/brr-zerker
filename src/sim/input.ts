@@ -9,6 +9,8 @@ export interface InputFrame {
   /** Dodge requested this tick, as a local direction on the same axes as moveX/moveZ. */
   dodge: { x: number; z: number } | null;
   fire: boolean;
+  /** Character ability pressed this tick (E / touch button). Optional so older frame builders still type-check. */
+  ability?: boolean;
   yaw: number;
   pitch: number;
 }

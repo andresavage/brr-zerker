@@ -197,6 +197,15 @@
   font-size: 11px;
 }
 
+/* [abilities] Belly Slide / Ground Slam, above Crouch */
+.touch-ability {
+  right: calc(var(--safe-right) + 222px);
+  bottom: calc(var(--safe-bottom) + 92px);
+  width: 62px;
+  height: 62px;
+  font-size: 11px;
+}
+
 .touch-pause {
   top: calc(var(--safe-top) + 8px);
   left: 50%;

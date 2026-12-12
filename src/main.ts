@@ -16,6 +16,7 @@ import { SnowballView } from './render/snowballView';
 import { Arena } from './sim/arena';
 import { COMBAT, Combat, hitDamage } from './sim/combat'; // [abilities] hitDamage
 import { getCharacter } from './content/characters'; // [abilities]
+import { ABILITY, abilityFor, slamHit } from './sim/abilities'; // [abilities]
 import { TICK } from './sim/constants';
 import { Player } from './sim/player';
 import { Snowballs } from './sim/snowballs';
@@ -182,6 +183,7 @@ const menus = createMenus({
     const character = getCharacter(loadout.character);
     combat.setCharacter(character.health, character.id === 'snowman');
     player.speedScale = character.speed;
+    player.ability = abilityFor(character.id);
     hud.setHealth(combat.health, combat.maxHealth);
     session.sendHello({ name, look });
     showScores();
@@ -237,7 +239,7 @@ renderer.setAnimationLoop((time) => {
     // Frozen players can still look around, but can't move or throw
     const sampled = input.sample();
     const frame = combat.frozen
-      ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false }
+      ? { ...sampled, moveX: 0, moveZ: 0, jump: false, crouch: false, dodge: null, fire: false, ability: false } // [abilities] ability
       : sampled;
     if (combat.tick(TICK)) {
       player.respawn(randomSpawn());
@@ -250,6 +252,15 @@ renderer.setAnimationLoop((time) => {
     previousEye.copy(eye);
     player.tick(frame, TICK);
     player.eye(eye);
+    // [abilities] Bear Ground Slam: hit everyone near the landing point
+    if (player.consumeSlam()) {
+      for (const { remote } of remotes.values()) {
+        const direction = remote.frozen ? null : slamHit(player.position, remote.position);
+        if (!direction) continue;
+        session.sendHit({ target: remote.id, direction, damage: ABILITY.slam.damage });
+        hud.hitConfirmed(++hits);
+      }
+    }
     if (frame.fire) {
       combat.onFire();
       aimDirection(frame.yaw, frame.pitch);
@@ -307,5 +318,6 @@ renderer.setAnimationLoop((time) => {
   hud.update(frameTime, Math.hypot(player.velocity.x, player.velocity.z));
   hud.setHealth(combat.health, combat.maxHealth); // [abilities] catches Snowpack expiry; no-op when unchanged
   hud.setPack(combat.snowpack.stacks, combat.snowpack.fraction); // [abilities]
+  hud.setAbility(player.ability && ABILITY[player.ability].name, player.abilityCooldown); // [abilities]
   renderer.render(scene, camera);
 });

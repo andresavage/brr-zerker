@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { MapData, SpawnPoint } from '../content/maps/types';
+import { ABILITY, slamHit } from './abilities';
 import { Arena } from './arena';
 import { MOVE, PLAYER, TICK } from './constants';
 import type { InputFrame } from './input';
@@ -140,5 +141,59 @@ describe('Player', () => {
     player.position.set(0, -50, 0);
     run(1);
     expect(player.position.y).toBeGreaterThan(0);
+  });
+});
+
+describe('Abilities', () => {
+  it('Penguin Belly Slide launches a fast, crouched slide, then goes on cooldown', () => {
+    const { player, run } = spawn({ pos: [0, 0.1, 5], yaw: Math.PI });
+    player.ability = 'slide';
+    run(1, { ability: true });
+    expect(player.crouching).toBe(true);
+    expect(horizontalSpeed(player)).toBeGreaterThan(ABILITY.slide.speed - 1);
+    // Still sliding fast well after a normal stop would have bled the speed
+    run(30);
+    expect(horizontalSpeed(player)).toBeGreaterThan(ABILITY.slide.speed * 0.8);
+    run(60);
+    expect(player.crouching).toBe(false);
+    // On cooldown: pressing again does nothing
+    player.velocity.set(0, 0, 0);
+    run(1, { ability: true });
+    expect(horizontalSpeed(player)).toBeLessThan(1);
+    expect(player.abilityCooldown).toBeGreaterThan(0);
+  });
+
+  it('Bear Ground Slam only works in the air, and reports one landing', () => {
+    const { player, run } = spawn();
+    player.ability = 'slam';
+    run(1, { ability: true });
+    expect(player.slamming).toBe(false);
+    expect(player.abilityCooldown).toBe(0);
+
+    run(1, { jump: true });
+    run(5);
+    run(1, { ability: true });
+    expect(player.slamming).toBe(true);
+    expect(player.velocity.y).toBeLessThanOrEqual(-ABILITY.slam.speed);
+    let landings = 0;
+    run(60, {}, () => (landings += player.consumeSlam() ? 1 : 0));
+    expect(landings).toBe(1);
+    expect(player.grounded).toBe(true);
+    expect(player.abilityCooldown).toBeGreaterThan(0);
+  });
+
+  it('does nothing for characters without an active ability', () => {
+    const { player, run } = spawn();
+    run(1, { ability: true });
+    expect(player.abilityCooldown).toBe(0);
+    expect(horizontalSpeed(player)).toBeLessThan(0.01);
+  });
+
+  it('Ground Slam hits players inside its radius, pushing them away', () => {
+    const center = new Vector3(0, 0, 0);
+    expect(slamHit(center, new Vector3(3, 0, 0))).toEqual([1, 0, 0]);
+    expect(slamHit(center, new Vector3(0, 0, -2))).toEqual([0, 0, -1]);
+    expect(slamHit(center, new Vector3(ABILITY.slam.radius + 0.5, 0, 0))).toBeNull();
+    expect(slamHit(center, new Vector3(0, 0, -1000))).toBeNull();
   });
 });

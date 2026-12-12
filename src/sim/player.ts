@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
 import type { SpawnPoint } from '../content/maps/types';
 import type { Arena } from './arena';
+import { ABILITY, type AbilityKind } from './abilities';
 import { MOVE, PLAYER } from './constants';
 import type { InputFrame } from './input';
 import { accelerate, airAccelerate, applyFriction, wishDirection } from './pmove';
@@ -29,6 +30,14 @@ export class Player {
   eyeHeight: number = PLAYER.eyeHeight;
   /** Character speed multiplier on the ground max speed (SPEC §6). Air strafing is unaffected. */
   speedScale = 1;
+  /** The character's active ability (E), if it has one. */
+  ability: AbilityKind | null = null;
+  abilityCooldown = 0;
+  /** Seconds left of a Penguin Belly Slide. */
+  bellySlide = 0;
+  /** Bear Ground Slam on its way down. */
+  slamming = false;
+  private slamLanded = false;
 
   private readonly arena: Arena;
   private readonly controller: RAPIER.KinematicCharacterController;
@@ -53,7 +62,17 @@ export class Player {
     this.yaw = spawn.yaw;
     this.pitch = 0;
     this.grounded = false;
+    this.bellySlide = 0;
+    this.slamming = false;
+    this.slamLanded = false;
     this.syncCollider();
+  }
+
+  /** True once after a Ground Slam lands; the caller deals the area damage. */
+  consumeSlam(): boolean {
+    const landed = this.slamLanded;
+    this.slamLanded = false;
+    return landed;
   }
 
   /** Push from a hit. Clears grounded so this tick's ground friction doesn't swallow the push. */
@@ -76,13 +95,16 @@ export class Player {
     this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
     this.slideTimer = Math.max(0, this.slideTimer - dt);
     this.sinceWallTouch += dt;
+    this.abilityCooldown = Math.max(0, this.abilityCooldown - dt);
+    this.bellySlide = Math.max(0, this.bellySlide - dt);
 
     const strength = wishDirection(input.moveX, input.moveZ, this.yaw, wish);
+    if (input.ability) this.tryAbility(strength);
     const horizontalSpeed = Math.hypot(velocity.x, velocity.z);
     if (input.crouch && !this.crouching && this.grounded && horizontalSpeed > MOVE.slideMinSpeed) {
       this.slideTimer = MOVE.slideTime;
     }
-    this.crouching = input.crouch;
+    this.crouching = input.crouch || this.bellySlide > 0;
     if (!this.crouching) this.slideTimer = 0;
     this.sliding = this.slideTimer > 0;
 
@@ -101,7 +123,8 @@ export class Player {
 
     if (this.grounded && !leftGround) {
       const onIce = this.arena.isOnIce(this.position);
-      applyFriction(velocity, this.sliding ? MOVE.slideFriction : onIce ? MOVE.iceFriction : MOVE.friction, dt);
+      const slideFriction = this.bellySlide > 0 ? ABILITY.slide.friction : MOVE.slideFriction;
+      applyFriction(velocity, this.sliding ? slideFriction : onIce ? MOVE.iceFriction : MOVE.friction, dt);
       if (!this.sliding) {
         const maxSpeed = (this.crouching ? MOVE.crouchSpeed : MOVE.runSpeed) * this.speedScale;
         accelerate(velocity, wish, maxSpeed * strength, onIce ? MOVE.iceAccel : MOVE.groundAccel, dt);
@@ -112,12 +135,38 @@ export class Player {
     velocity.y -= MOVE.gravity * dt;
 
     this.move(dt, leftGround);
+    if (this.slamming && this.grounded) {
+      this.slamming = false;
+      this.slamLanded = true;
+    }
 
     const targetEye = this.crouching ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight;
     const eyeStep = PLAYER.eyeSpeed * dt;
     this.eyeHeight += Math.max(-eyeStep, Math.min(eyeStep, targetEye - this.eyeHeight));
 
     if (this.position.y < this.arena.map.killY) this.respawn(this.arena.map.spawns[0]);
+  }
+
+  private tryAbility(strength: number) {
+    if (!this.ability || this.abilityCooldown > 0) return;
+    if (this.ability === 'slide') {
+      if (!this.grounded) return;
+      // Slide where the player is steering, or straight ahead
+      if (strength === 0) wish.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+      const speed = Math.max(ABILITY.slide.speed, wish.x * this.velocity.x + wish.z * this.velocity.z);
+      this.velocity.x = wish.x * speed;
+      this.velocity.z = wish.z * speed;
+      this.bellySlide = ABILITY.slide.time;
+      this.slideTimer = ABILITY.slide.time;
+      this.abilityCooldown = ABILITY.slide.cooldown;
+    } else {
+      if (this.grounded) return;
+      this.velocity.x *= 0.3;
+      this.velocity.z *= 0.3;
+      this.velocity.y = Math.min(this.velocity.y, -ABILITY.slam.speed);
+      this.slamming = true;
+      this.abilityCooldown = ABILITY.slam.cooldown;
+    }
   }
 
   /** UT-style dodge: a burst in the given local direction, from the ground or off a wall touched just before. */

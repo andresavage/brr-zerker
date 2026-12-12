@@ -276,3 +276,23 @@ canvas {
   bottom: auto;
   width: 120px;
 }
+
+/* [abilities] Active ability readiness, above the hit counter */
+#ability {
+  position: absolute;
+  right: 16px;
+  bottom: 52px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0b6fa8;
+}
+
+#ability.cooling {
+  color: #102438;
+  opacity: 0.55;
+}
+
+#ability[hidden],
+.brr-touch #ability {
+  display: none;
+}

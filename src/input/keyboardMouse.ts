@@ -22,6 +22,7 @@ export class KeyboardMouse implements InputDevice {
   private readonly lastTap = new Map<string, number>();
   private pendingDodge: { x: number; z: number } | null = null;
   private pendingFire = false;
+  private pendingAbility = false;
 
   constructor(target: HTMLElement) {
     this.target = target;
@@ -57,11 +58,13 @@ export class KeyboardMouse implements InputDevice {
       crouch: this.held.has('KeyC'),
       dodge: this.pendingDodge,
       fire: this.pendingFire,
+      ability: this.pendingAbility,
       yaw: this.yaw,
       pitch: this.pitch,
     };
     this.pendingDodge = null;
     this.pendingFire = false;
+    this.pendingAbility = false;
     return frame;
   }
 
@@ -97,6 +100,7 @@ export class KeyboardMouse implements InputDevice {
         this.lastTap.set(e.code, now);
       }
     }
+    if (e.code === 'KeyE') this.pendingAbility = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
       const move = this.moveAxes();
       this.pendingDodge = move.x || move.z ? move : { x: 0, z: 1 };

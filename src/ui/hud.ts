@@ -21,6 +21,9 @@ export class Hud {
   private readonly pack = document.createElement('div');
   private readonly packLabel = document.createElement('span');
   private readonly packTimer = document.createElement('div');
+  /** Active ability readiness (Penguin Belly Slide, Bear Ground Slam). */
+  private readonly ability = document.createElement('div');
+  private abilityShown = '';
   private maxHealth = 100;
   private shownHealth = Number.NaN;
   private packStacks = 0;
@@ -43,6 +46,9 @@ export class Hud {
     track.append(this.packTimer);
     this.pack.append(this.packLabel, track);
     this.root.append(this.pack);
+    this.ability.id = 'ability';
+    this.ability.hidden = true;
+    this.root.append(this.ability);
   }
 
   /** The in-game HUD hides behind the start screen and locker. */
@@ -102,6 +108,23 @@ export class Hud {
     this.health.dataset.value = String(Math.round(health));
     this.healthFill.style.width = `${Math.max(0, Math.min(1, health / max)) * 100}%`;
     this.healthOver.style.width = `${Math.max(0, Math.min(1, (health - max) / max)) * 100}%`;
+  }
+
+  /** "E · Belly Slide" when ready, seconds left on cooldown; also relabels the touch Ability button. Hidden without one. */
+  setAbility(name: string | null, cooldown: number) {
+    const seconds = Math.ceil(cooldown);
+    const key = name ? `${name}|${seconds}` : '';
+    if (key === this.abilityShown) return;
+    this.abilityShown = key;
+    this.ability.hidden = !name;
+    this.ability.classList.toggle('cooling', seconds > 0);
+    this.ability.textContent = name ? (seconds > 0 ? `${name} · ${seconds}s` : `E · ${name}`) : '';
+    const button = document.querySelector<HTMLElement>('.touch-ability');
+    if (button) {
+      button.style.display = name ? '' : 'none';
+      button.style.opacity = seconds > 0 ? '0.45' : '';
+      button.textContent = seconds > 0 ? `${seconds}s` : (name?.split(' ').pop() ?? '');
+    }
   }
 
   /** Snowman Snowpack: "Packed ×N" with a timer bar, flashing on each new stack. Hidden at 0 stacks. */
