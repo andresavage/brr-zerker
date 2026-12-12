@@ -3,7 +3,7 @@
 // The jacket is built straight onto each body from its JacketFit.
 
 import * as THREE from 'three';
-import { mat, part, type V3 } from './parts';
+import { furRing, mat, part, type V3 } from './parts';
 
 /** The torso outline a jacket wraps: [height, radius] from hem to collar. */
 export interface JacketFit {
@@ -26,6 +26,7 @@ const BOOTS: Record<string, { upper: string; collar: string; sole: string; welt:
   blacks: { upper: '#1e1d1c', collar: '#2e2b29', sole: '#2a1f17', welt: '#4a3a2c', lace: '#151413' },
 };
 
+const FUR_TRIM = '#d6c4a6';
 const UP_HALF = [0, Math.PI * 2, 0, Math.PI / 2] as const;
 const FLAT_RING: V3 = [Math.PI / 2, 0, 0]; // torus lying flat, hole facing up
 
@@ -123,6 +124,8 @@ export function buildJacket(
   part(g, new THREE.BoxGeometry(0.04, 0.09, 0.03), mat('#c9ccd1', { metal: 0.7, rough: 0.3 }), {
     pos: [0, y1 + tube * 1.2, z + (top * 0.93 + tube * 0.3) * depth],
   });
+  // Fur trim round the collar.
+  furRing(g, { y: y1 + tube * 2.1, radius: top * 0.92, count: 16, size: Math.max(0.07, tube), color: FUR_TRIM, seed: 91, squash: 0.8, z });
 
   if (fit.sleeve) {
     const s = fit.sleeve;

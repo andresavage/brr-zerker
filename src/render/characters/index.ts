@@ -8,6 +8,7 @@ import { buildTrapper, TRAPPERS } from './trapper';
 import { buildHat, buildNeck } from './wearables';
 import { buildBoot, buildJacket } from './streetwear';
 import { buildKnit } from './knit';
+import { buildFurCoat } from './furcoat';
 
 export interface Look {
   character: CharacterId;
@@ -40,7 +41,12 @@ export function buildRiggedCharacter(look: Look): { root: THREE.Group; rig: Rig 
   const built = BUILDERS[look.character](skin);
   attach(built.root, buildHat(look.hat), built.head);
   const armFor = (side: number) => limbGroup(built.rig.arms, side);
-  const jacket = look.jacket === 'knit' ? buildKnit(built.torso, armFor) : buildJacket(look.jacket, built.torso, armFor);
+  const jacket =
+    look.jacket === 'knit'
+      ? buildKnit(built.torso, armFor)
+      : look.jacket === 'furcoat'
+        ? buildFurCoat(built.torso, armFor)
+        : buildJacket(look.jacket, built.torso, armFor);
   // Over a jacket, neck items sit wider and further forward so the collar doesn't swallow them
   const [nx, ny, nz] = built.neck.pos;
   const neck = jacket ? { pos: [nx, ny, nz + 0.08] as V3, w: built.neck.w * 1.15 } : built.neck;
