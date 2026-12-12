@@ -38,6 +38,8 @@ export class Player {
   /** Bear Ground Slam on its way down. */
   slamming = false;
   private slamLanded = false;
+  /** [fx] What happened during the last tick(), for sound effects. Cleared at the start of every tick. */
+  readonly events = { jumped: false, dodged: false, padLaunched: false, landed: false, landingSpeed: 0 };
 
   private readonly arena: Arena;
   private readonly controller: RAPIER.KinematicCharacterController;
@@ -90,6 +92,8 @@ export class Player {
 
   tick(input: InputFrame, dt: number) {
     const velocity = this.velocity;
+    const events = this.events; // [fx]
+    events.jumped = events.dodged = events.padLaunched = events.landed = false; // [fx]
     this.yaw = input.yaw;
     this.pitch = input.pitch;
     this.dodgeCooldown = Math.max(0, this.dodgeCooldown - dt);
@@ -113,12 +117,14 @@ export class Player {
     if (this.grounded && input.jump) {
       velocity.y = MOVE.jumpSpeed;
       leftGround = true;
+      events.jumped = true; // [fx]
     }
     if (input.dodge && this.tryDodge(input.dodge)) leftGround = true;
     const pad = this.arena.jumpPadAt(this.position);
     if (pad) {
       velocity.set(...pad.launch);
       leftGround = true;
+      events.padLaunched = true; // [fx]
     }
 
     if (this.grounded && !leftGround) {
@@ -134,11 +140,15 @@ export class Player {
     }
     velocity.y -= MOVE.gravity * dt;
 
+    const wasAirborne = !this.grounded; // [fx]
+    const fallSpeed = -velocity.y; // [fx]
     this.move(dt, leftGround);
     if (this.slamming && this.grounded) {
       this.slamming = false;
       this.slamLanded = true;
     }
+    if (wasAirborne && this.grounded) events.landed = true; // [fx]
+    if (events.landed) events.landingSpeed = Math.max(0, fallSpeed); // [fx]
 
     const targetEye = this.crouching ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight;
     const eyeStep = PLAYER.eyeSpeed * dt;
@@ -183,6 +193,7 @@ export class Player {
     this.velocity.z = dodgeDir.z * speed;
     this.velocity.y = Math.max(this.velocity.y, MOVE.dodgeUpSpeed);
     this.dodgeCooldown = MOVE.dodgeCooldown;
+    this.events.dodged = true; // [fx]
     return true;
   }
 

@@ -17,6 +17,9 @@ export interface Snowball {
 }
 
 const direction = new Vector3();
+/** [fx] Impact point and surface normal handed to onHit. Reused every hit, so copy them if you keep them. */
+const hitPoint = new Vector3();
+const hitNormal = new Vector3();
 
 /** Snowballs in flight. Each tick casts a ray along the path travelled, so fast balls can't tunnel through walls. */
 export class Snowballs {
@@ -38,7 +41,7 @@ export class Snowballs {
     });
   }
 
-  tick(dt: number, onHit?: (ball: Snowball, collider: RAPIER.Collider) => void) {
+  tick(dt: number, onHit?: (ball: Snowball, collider: RAPIER.Collider, point: Vector3, normal: Vector3) => void) {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const ball = this.active[i];
       ball.velocity.y -= GRAVITY * dt;
@@ -47,8 +50,21 @@ export class Snowballs {
       direction.copy(ball.velocity).normalize();
       this.ray.origin = ball.position;
       this.ray.dir = direction;
-      const hit = this.arena.world.castRay(this.ray, distance, true, undefined, undefined, ball.owner ?? undefined);
-      if (hit) onHit?.(ball, hit.collider);
+      const hit = this.arena.world.castRayAndGetNormal(
+        this.ray,
+        distance,
+        true,
+        undefined,
+        undefined,
+        ball.owner ?? undefined,
+      );
+      if (hit) {
+        // [fx] where it hit and which way the surface faces, for splats
+        hitPoint.copy(ball.position).addScaledVector(direction, hit.timeOfImpact);
+        hitNormal.set(hit.normal.x, hit.normal.y, hit.normal.z);
+        if (hitNormal.lengthSq() < 0.5) hitNormal.copy(direction).negate();
+        onHit?.(ball, hit.collider, hitPoint, hitNormal);
+      }
       if (hit || ball.age > MAX_AGE) {
         this.active.splice(i, 1);
         continue;

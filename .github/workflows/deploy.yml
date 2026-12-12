@@ -33,8 +33,6 @@ jobs:
           VITE_AUTH0_CLIENT_ID: ${{ vars.VITE_AUTH0_CLIENT_ID }}
           VITE_AUTH0_AUDIENCE: ${{ vars.VITE_AUTH0_AUDIENCE }}
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-      # The hackathon deck ships with the game at /presentation/
-      - run: cp -R presentation dist/presentation
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
