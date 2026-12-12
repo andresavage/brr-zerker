@@ -2,12 +2,14 @@
 
 import * as THREE from 'three';
 import type { Skin } from '../../content/characters';
-import { furRing, lumpy, mat, part, type Built } from './parts';
+import { emptyRig, furRing, limb, lumpy, mat, part, type Built } from './parts';
 
 const WOOD = '#4e3220';
 
+/** No legs: the snowman waddles on its bottom ball, and only the branch arms swing. */
 export function buildSnowman(s: Skin): Built {
   const g = new THREE.Group();
+  const rig = emptyRig();
   const snow = mat(s.body, { rough: 0.95, flat: true });
   const coal = mat(s.belly, { rough: 0.7, flat: true });
   const ice = mat('#bfe3f7', { rough: 0.2, metal: 0.1 });
@@ -36,7 +38,7 @@ export function buildSnowman(s: Skin): Built {
     const arm = new THREE.Group();
     arm.position.set(side * 0.42, 1.38, 0.05);
     arm.rotation.z = side * -0.9;
-    g.add(arm);
+    limb(g, rig.arms, side, [side * 0.42, 1.38, 0.05]).add(arm);
     part(arm, new THREE.CylinderGeometry(0.035, 0.065, 0.8, 6), wood, { pos: [0, 0.4, 0] });
     part(arm, new THREE.CylinderGeometry(0.015, 0.03, 0.25, 5), wood, { pos: [side * -0.07, 0.62, 0], rot: [0, 0, side * 0.7] });
     part(arm, new THREE.CylinderGeometry(0.015, 0.03, 0.22, 5), wood, { pos: [side * 0.06, 0.78, 0], rot: [0, 0, side * -0.6] });
@@ -60,5 +62,6 @@ export function buildSnowman(s: Skin): Built {
     root: g,
     head: { pos: [0, 2.16, 0.02], w: 0.62 },
     neck: { pos: [0, 1.62, 0.04], w: 0.9 },
+    rig,
   };
 }
