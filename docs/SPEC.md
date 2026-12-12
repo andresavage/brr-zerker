@@ -309,7 +309,7 @@ Players are trusted, so the design favors simplicity and low latency over cheat 
   - The **thrower decides hits**: what you see is what you hit, no lag compensation needed.
   - One player is the **host**: score, pickups, timer, bots, match start/end. If the host leaves, the next player (lowest peer ID) takes over.
 - **Other players' movement:** rendered ~100 ms in the past and interpolated between updates, so it looks smooth.
-- **Joining:** the host creates a room; others join via a link or room code.
+- **Joining:** Quick match or the match list (a shared lobby room where each match's host advertises it), or an invite link. Details: [MULTIPLAYER.md](MULTIPLAYER.md).
 - **NAT fallback:** an optional **TURN relay** for players who can't connect directly, set with `VITE_TURN_*` in `.env.local` (gitignored). None is deployed yet: lmartins18.com has no TURN server, and its Cloudflare Tunnel can't carry TURN traffic. Options: a hosted TURN service (e.g. Cloudflare TURN, which needs a tiny server-side credential endpoint) or coturn on the homelab with port forwarding and a DNS-only `turn.` record.
 
 ### 15.2 Accounts & coins (decided)
