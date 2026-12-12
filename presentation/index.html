@@ -313,22 +313,22 @@
   /* ---------- 7 · multiplayer ---------- */
   .s-net .cols { display: grid; grid-template-columns: 1010px 1fr; gap: 44px; margin-top: 2px; }
   .net-diagram svg { width: 1010px; height: 650px; display: block; }
-  .net-side { display: flex; flex-direction: column; gap: 18px; }
-  .net-card { padding: 22px 28px; }
+  .net-side { display: flex; flex-direction: column; gap: 14px; }
+  .net-card { padding: 16px 26px; }
   .net-card h5 { font-family: var(--din); font-weight: 700; font-size: 26px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice); margin-bottom: 10px; }
-  .net-card .line { display: grid; grid-template-columns: 170px 1fr; gap: 14px; font-size: 25px; line-height: 1.32; padding: 7px 0; }
+  .net-card .line { display: grid; grid-template-columns: 160px 1fr; gap: 14px; font-size: 25px; line-height: 1.3; padding: 5px 0; }
   .net-card .line > span:first-child { font-family: var(--din); font-weight: 700; color: var(--snow); font-size: 27px; }
   .net-card .line .muted { color: var(--frost); }
 
   /* ---------- 8 · what's next ---------- */
   .metro { position: relative; height: 560px; margin-top: -10px; }
   .metro svg.track { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .stop { position: absolute; width: 360px; transform: translateX(-50%); text-align: center; }
+  .stop { position: absolute; width: 440px; transform: translateX(-50%); text-align: center; }
   .stop.up { bottom: calc(50% + 62px); }
   .stop.down { top: calc(50% + 62px); }
-  .stop h4 { font-family: var(--din); font-weight: 700; font-size: 38px; line-height: 1.05; color: var(--snow); }
-  .helmet-ico { width: 64px; height: 28px; vertical-align: -2px; margin-right: 8px; }
-  .stop p { font-size: 25px; line-height: 1.32; color: var(--frost); margin-top: 8px; }
+  .stop h4 { white-space: nowrap; font-family: var(--din); font-weight: 700; font-size: 38px; line-height: 1.05; color: var(--snow); }
+  .helmet-ico { width: 56px; height: 24px; vertical-align: -2px; margin-right: 8px; }
+  .stop p { text-wrap: balance; font-size: 25px; line-height: 1.32; color: var(--frost); margin-top: 8px; }
   .stop.here h4 { color: var(--yellow); }
   .also { margin-top: 18px; font-size: 27px; color: var(--frost); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
   .also b { color: var(--snow); font-weight: 600; }
@@ -591,7 +591,7 @@
         <div class="pillar"><span class="dot" style="--c: var(--blue)">3</span>
           <div><h4>Runs everywhere</h4><p>Low-poly on purpose: laptop or phone.</p></div></div>
         <div class="pillar"><span class="dot" style="--c: var(--red)">4</span>
-          <div><h4>Frozen, not fragged</h4><p>Nobody dies. You get <i>frozen</i> and pop back in 2 s.</p></div></div>
+          <div><h4>Frozen, not fragged</h4><p>Nobody dies. You get <i>frozen</i> and pop back in 2&nbsp;s.</p></div></div>
       </div>
     </div>
 
@@ -649,25 +649,25 @@
     <article class="panel fighter star">
       <span class="badge">Hit me. I dare you.</span>
       <div class="grow">
-        <svg viewBox="0 0 860 290" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-          <rect x="10" y="10" width="840" height="270" rx="20" fill="rgba(2,147,71,0.22)"/>
-          <path d="M10 246 Q220 226 430 240 T850 236 V260 Q850 280 830 280 H30 Q10 280 10 260 Z" fill="#e7f1f8" opacity="0.95"/>
+        <svg viewBox="0 0 816 330" aria-hidden="true">
+          <rect x="0" y="0" width="816" height="330" rx="20" fill="rgba(2,147,71,0.22)"/>
+          <path d="M0 284 Q200 266 408 280 T816 276 V310 Q816 330 796 330 H20 Q0 330 0 310 Z" fill="#e7f1f8"/>
           <!-- growth stages: 0, 3, 5 stacks (about +5% size per stack) -->
-          <use href="#c-snowman" x="80" y="58" width="150" height="180"/>
-          <use href="#c-snowman" x="330" y="32" width="172" height="207"/>
-          <use href="#c-snowman" x="600" y="16" width="188" height="225"/>
-          <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="24" text-anchor="middle" fill="#14161c">
-            <text x="155" y="270">0 STACKS</text>
-            <text x="416" y="270">3 STACKS</text>
-            <text x="694" y="270">5 STACKS (MAX)</text>
+          <use href="#c-snowman" x="56" y="95" width="167" height="200"/>
+          <use href="#c-snowman" x="312" y="67" width="192" height="230"/>
+          <use href="#c-snowman" x="576" y="47" width="208" height="250"/>
+          <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="24" text-anchor="middle" fill="#14161c" letter-spacing="1">
+            <text x="140" y="319">0 STACKS</text>
+            <text x="408" y="319">3 STACKS</text>
+            <text x="680" y="319">5 STACKS (MAX)</text>
           </g>
-          <g stroke="#fccb05" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M262 150 H300 M288 138 L302 150 L288 162"/>
-            <path d="M530 150 H568 M556 138 L570 150 L556 162"/>
+          <g stroke="#fccb05" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M246 190 H290 M276 176 L292 190 L276 204"/>
+            <path d="M516 190 H560 M546 176 L562 190 L546 204"/>
           </g>
-          <use href="#c-ball" x="292" y="70" width="30" height="30"/>
-          <use href="#c-ball" x="560" y="52" width="30" height="30"/>
-          <use href="#c-ball" x="800" y="40" width="30" height="30"/>
+          <use href="#c-ball" x="254" y="88" width="32" height="32"/>
+          <use href="#c-ball" x="526" y="66" width="32" height="32"/>
+          <use href="#c-ball" x="764" y="40" width="32" height="32"/>
         </svg>
       </div>
       <div class="star-body">
@@ -679,8 +679,8 @@
         </div>
         <ul>
           <li>Each hit: <b>+10 temp HP</b> and <b>+6% damage</b></li>
-          <li>Up to 5 stacks, gone after <b>4 s</b> without a hit</li>
-          <li>Grows ~5% per stack: <b>bigger buff, bigger target</b></li>
+          <li>Up to 5 stacks, gone after <b>4&nbsp;s</b> without a hit</li>
+          <li>Grows ~5%&nbsp;per stack: <b>bigger buff, bigger target</b></li>
         </ul>
       </div>
     </article>
@@ -712,7 +712,7 @@
     </div>
     <div class="panel move">
       <div class="ico"><svg viewBox="0 0 64 64"><path d="M22 32 H56"/><path d="M44 20 L57 32 L44 44"/><path d="M6 20 H22"/><path d="M4 32 H14"/><path d="M6 44 H22"/></svg></div>
-      <div><span class="tag ut">UNREAL TOURNAMENT</span><h4>Dodge</h4><p>Double-tap a direction for a 15 m/s burst and a small hop.</p></div>
+      <div><span class="tag ut">UNREAL TOURNAMENT</span><h4>Dodge</h4><p>Double-tap a direction for a 15&nbsp;m/s burst and a small hop.</p></div>
     </div>
     <div class="panel move">
       <div class="ico"><svg viewBox="0 0 64 64"><path d="M10 6 V58"/><path d="M10 14 L4 20 M10 26 L4 32 M10 38 L4 44"/><path d="M42 56 Q16 46 16 30 Q18 14 54 10"/><path d="M44 4 L55 10 L46 19"/></svg></div>
@@ -830,13 +830,17 @@
               <rect x="40" y="40" width="250" height="56" rx="12" fill="rgba(10,18,32,0.45)"/>
               <text x="62" y="78" font-size="28" fill="#ffffff" letter-spacing="2">IGLOO YARD</text>
             </g>
-            <!-- first-person hand + snowball -->
-            <path d="M1260 900 Q1240 760 1330 720 Q1420 700 1460 760 L1520 900 Z" fill="#1b2638"/>
-            <use href="#c-ball" x="1320" y="660" width="110" height="110"/>
+            <!-- first-person mitten holding a snowball -->
+            <path d="M1318 800 L1290 900 L1480 900 L1440 800 Z" fill="#1e429b"/>
+            <path d="M1440 800 L1480 900 L1400 900 L1380 800 Z" fill="#183680"/>
+            <ellipse cx="1316" cy="738" rx="20" ry="30" fill="#c92a23"/>
+            <rect x="1320" y="712" width="118" height="88" rx="38" fill="#ee372f"/>
+            <rect x="1312" y="786" width="134" height="26" rx="10" fill="#f3f8fc"/>
+            <use href="#c-ball" x="1326" y="636" width="106" height="106"/>
           </svg>
         </div>
       </figure>
-      <div class="shot-cap">Igloo Yard: the first greybox arena</div>
+      <div class="shot-cap">First-person snowball fights, right in the browser</div>
     </div>
   </div>
 
@@ -944,11 +948,7 @@
           <use href="#c-snowman" x="276" y="404" width="108" height="130"/>
         </g>
 
-        <!-- host badge -->
-        <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700">
-          <rect x="370" y="380" width="104" height="40" rx="20" fill="#fccb05"/>
-          <text x="422" y="408" font-size="24" text-anchor="middle" fill="#14161c" letter-spacing="2">HOST</text>
-        </g>
+        
 
         <!-- TURN relay box -->
         <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700">
@@ -975,8 +975,8 @@
         <!-- labels -->
         <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700" font-size="24" fill="#f3f8fc" text-anchor="middle">
           <text x="150" y="278">PLAYER</text>
-          <text x="520" y="228">PLAYER</text>
-          <text x="330" y="578">PLAYER</text>
+          <text x="560" y="228">PLAYER</text>
+          <text x="330" y="578" fill="#fccb05">HOST PLAYER</text>
           <text x="690" y="566" text-anchor="end">PHONE ON A</text>
           <text x="690" y="594" text-anchor="end">STRICT NETWORK</text>
         </g>
@@ -1003,6 +1003,9 @@
         <div class="line"><span>You</span><span class="muted">Your own movement. Instant response.</span></div>
         <div class="line"><span>Thrower</span><span class="muted">Hits. What you see is what you hit.</span></div>
         <div class="line"><span>Host</span><span class="muted">Score, pickups, timer, bots. Leaves? Next player takes over.</span></div>
+      </div>
+      <div class="panel net-card">
+        <div class="line"><span>Joining</span><span class="muted">Share a room link. Trystero finds peers via public Nostr relays.</span></div>
       </div>
     </div>
   </div>
@@ -1032,7 +1035,7 @@
     </svg>
     <!-- stations are positioned by JS-free inline styles: left = station x -->
     <div class="stop up here" style="left: 110px"><h4>Hackathon build</h4><p>You are here</p></div>
-    <div class="stop down" style="left: 360px"><h4>Online matches</h4><p>Room links, peer-to-peer, TURN fallback</p></div>
+    <div class="stop down" style="left: 360px"><h4>Online matches</h4><p>Room links, direct connections, TURN fallback</p></div>
     <div class="stop up" style="left: 610px"><h4>Fighter abilities</h4><p>Belly Slide, Ground Slam, Pack It On</p></div>
     <div class="stop down" style="left: 860px"><h4>The arsenal</h4><p>Slushgun, Flurry, Icicle Lance, Avalanche Launcher, Snow Bomb</p></div>
     <div class="stop up" style="left: 1110px"><h4>Touch controls</h4><p>On-screen joystick and buttons for phones</p></div>
@@ -1089,7 +1092,8 @@
   <svg class="hero-art" viewBox="0 0 600 700" aria-hidden="true">
     <circle cx="300" cy="400" r="280" fill="rgba(30,66,155,0.35)"/>
     <circle cx="300" cy="400" r="232" fill="none" stroke="rgba(143,225,244,0.18)" stroke-width="2"/>
-    <path d="M0 668 Q120 640 260 656 T600 650 V700 H0 Z" fill="#dbe9f4"/>
+    <ellipse cx="300" cy="668" rx="296" ry="30" fill="#dbe9f4"/>
+    <ellipse cx="300" cy="676" rx="250" ry="18" fill="#f2f8fc"/>
     <use href="#c-bear" x="330" y="360" width="260" height="312"/>
     <use href="#c-snowman" x="120" y="200" width="340" height="408"/>
     <use href="#c-helmet" x="120" y="200" width="340" height="408"/>
@@ -1216,6 +1220,7 @@ const REPO_URL = "https://github.com/lmartins18/brr-zerker";
     slides.forEach((s, i) => s.setAttribute("aria-hidden", i === n ? "false" : "true"));
     current = n;
     renderNotes();
+    tick();
     const h = "#" + (n + 1);
     if (location.hash !== h) {
       try { history.replaceState(null, "", h); } catch (e) { /* some file:// setups block this; harmless */ }
@@ -1225,6 +1230,7 @@ const REPO_URL = "https://github.com/lmartins18/brr-zerker";
   const fromHash = parseInt((location.hash || "").slice(1), 10);
   slides[0].classList.add("active");
   show(fromHash >= 1 && fromHash <= total ? fromHash - 1 : 0);
+  startedAt = null; /* the talk clock starts on the first slide change, not on load */
   requestAnimationFrame(() => requestAnimationFrame(() => document.body.classList.remove("no-anim")));
 
   window.addEventListener("hashchange", () => {
