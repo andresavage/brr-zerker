@@ -1,40 +1,64 @@
 import * as THREE from 'three';
-import type { RemotePlayer } from '../net/remotePlayer';
+import { CHARACTERS, type CharacterKind, createCharacterModel } from './characters';
+import type { Swing } from './characters/parts';
 
-const SNOW = new THREE.MeshLambertMaterial({ color: 0xffffff });
-const COAL = new THREE.MeshLambertMaterial({ color: 0x222222 });
-const CARROT = new THREE.MeshLambertMaterial({ color: 0xff8a1f });
+/** What the view needs from a player each frame; `RemotePlayer` provides it. */
+export interface PlayerPose {
+  readonly visible: boolean;
+  readonly position: THREE.Vector3;
+  readonly yaw: number;
+  readonly crouching: boolean;
+}
 
-/** Placeholder snowman body for other players, with a scarf in their color and a name tag. */
+/** Horizontal speed at which the walk animation reaches full strength, in m/s. */
+const FULL_WALK_SPEED = 6;
+/** Position jumps bigger than this in one frame are respawns or teleports, not movement. */
+const TELEPORT_DISTANCE = 3;
+const CROUCH_SCALE = 0.65;
+const LABEL_GAP = 0.45;
+
+/** Another player's character model, with a scarf in their color, a name tag, and idle/walk animation. */
 export class PlayerView {
   readonly group = new THREE.Group();
+  /** Yaw and crouch squash. */
   private readonly body = new THREE.Group();
   private readonly label: THREE.Sprite;
+  private readonly color: number;
+  private kind: CharacterKind;
+  private model!: THREE.Group;
+  private limbs: { pivot: THREE.Object3D; swing: Swing }[] = [];
 
-  constructor(name: string, color: number) {
-    const part = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number, z = 0) => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(0, y, z);
-      mesh.castShadow = true;
-      this.body.add(mesh);
-      return mesh;
-    };
-    part(new THREE.SphereGeometry(0.5, 16, 12), SNOW, 0.5);
-    part(new THREE.SphereGeometry(0.38, 16, 12), SNOW, 1.15);
-    part(new THREE.SphereGeometry(0.27, 16, 12), SNOW, 1.55);
-    const scarf = part(new THREE.TorusGeometry(0.27, 0.08, 8, 16), new THREE.MeshLambertMaterial({ color }), 1.38);
-    scarf.rotation.x = Math.PI / 2;
-    // Faces -Z, matching the camera's forward direction at yaw 0
-    const nose = part(new THREE.ConeGeometry(0.06, 0.3, 8), CARROT, 1.55, -0.4);
-    nose.rotation.x = -Math.PI / 2;
-    for (const x of [-0.1, 0.1]) part(new THREE.SphereGeometry(0.04, 8, 6), COAL, 1.62, -0.24).position.x = x;
+  private readonly lastPosition = new THREE.Vector3();
+  private hasLastPosition = false;
+  private lastTime = -1;
+  private speed = 0;
+  private phase = 0;
+  private crouch = 1;
+  /** Offsets the idle bob so players standing together don't breathe in sync. */
+  private readonly idleOffset = Math.random() * 10;
+
+  constructor(name: string, color: number, kind: CharacterKind) {
+    this.color = color;
+    this.kind = kind;
     this.group.add(this.body);
 
     this.label = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true }));
-    this.label.position.y = 2.2;
     this.label.scale.set(2, 0.5, 1);
     this.group.add(this.label);
     this.setName(name);
+    this.buildModel();
+  }
+
+  get character() {
+    return this.kind;
+  }
+
+  /** Swaps the character model, keeping the name tag. */
+  setCharacter(kind: CharacterKind) {
+    if (kind === this.kind) return;
+    this.kind = kind;
+    this.body.remove(this.model);
+    this.buildModel();
   }
 
   setName(name: string) {
@@ -56,10 +80,53 @@ export class PlayerView {
     material.needsUpdate = true;
   }
 
-  update(remote: RemotePlayer) {
-    this.group.visible = remote.visible;
-    this.group.position.copy(remote.position);
-    this.body.rotation.y = remote.yaw;
-    this.body.scale.y = remote.crouching ? 0.65 : 1;
+  update(pose: PlayerPose) {
+    this.group.visible = pose.visible;
+    this.group.position.copy(pose.position);
+    this.body.rotation.y = pose.yaw;
+
+    const now = performance.now() / 1000;
+    const dt = this.lastTime < 0 ? 0 : Math.min(now - this.lastTime, 0.1);
+    this.lastTime = now;
+
+    // Walk speed from how far the smoothed position moved since the last frame
+    let distance = 0;
+    if (this.hasLastPosition) {
+      distance = Math.hypot(pose.position.x - this.lastPosition.x, pose.position.z - this.lastPosition.z);
+      if (distance > TELEPORT_DISTANCE) distance = 0;
+    }
+    this.lastPosition.copy(pose.position);
+    this.hasLastPosition = pose.visible;
+    if (dt > 0) this.speed = THREE.MathUtils.damp(this.speed, distance / dt, 10, dt);
+
+    const { gait } = CHARACTERS[this.kind];
+    this.phase = (this.phase + (distance / gait.stride) * Math.PI * 2) % (Math.PI * 2);
+    const walk = Math.min(this.speed / FULL_WALK_SPEED, 1);
+    const step = Math.sin(this.phase);
+    const idle = Math.sin((now + this.idleOffset) * 2.2) * (1 - walk);
+
+    this.crouch = THREE.MathUtils.damp(this.crouch, pose.crouching ? CROUCH_SCALE : 1, 18, dt || 1);
+    this.body.scale.y = this.crouch;
+
+    const model = this.model;
+    // Two hops per cycle, one per footfall
+    model.position.y = Math.abs(Math.cos(this.phase)) * gait.bounce * walk;
+    model.rotation.z = step * gait.roll * walk;
+    model.rotation.x = -gait.lean * walk;
+    model.scale.set(1 - idle * 0.012, 1 + idle * 0.02, 1 - idle * 0.012);
+    for (const { pivot, swing } of this.limbs) {
+      pivot.rotation[swing.axis] = step * swing.amount * walk + idle * 0.04 * Math.sign(swing.amount);
+    }
+  }
+
+  private buildModel() {
+    this.model = createCharacterModel(this.kind, this.color);
+    this.body.add(this.model);
+    this.limbs = [];
+    this.model.traverse((object) => {
+      const swing = object.userData.swing as Swing | undefined;
+      if (swing) this.limbs.push({ pivot: object, swing });
+    });
+    this.label.position.y = CHARACTERS[this.kind].height + LABEL_GAP;
   }
 }

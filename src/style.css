@@ -151,3 +151,87 @@ canvas {
   line-height: 1.6;
   opacity: 0.85;
 }
+
+#character-select {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  pointer-events: auto;
+}
+
+#overlay .character-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 152px;
+  margin: 0;
+  padding: 8px 10px 12px;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-weight: 400;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    transform 0.15s;
+}
+
+#overlay .character-card:hover {
+  background: rgba(255, 255, 255, 0.24);
+  transform: translateY(-2px);
+}
+
+#overlay .character-card:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+#overlay .character-card.selected {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.92);
+  color: #102438;
+}
+
+.character-picture {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 108px;
+  font-size: 64px;
+}
+
+.character-card strong {
+  font-size: 17px;
+}
+
+.character-flavor {
+  font-size: 13px;
+  line-height: 1.3;
+  opacity: 0.85;
+}
+
+@media (max-width: 520px) {
+  #character-select {
+    gap: 6px;
+  }
+
+  #overlay .character-card {
+    width: auto;
+    flex: 1 1 0;
+    max-width: 120px;
+    padding: 6px 4px 10px;
+  }
+
+  .character-picture {
+    width: 72px;
+    height: 81px;
+    font-size: 48px;
+  }
+
+  .character-flavor {
+    display: none;
+  }
+}
