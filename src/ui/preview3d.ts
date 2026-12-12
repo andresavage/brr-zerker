@@ -18,7 +18,7 @@ export function createPreview(container: HTMLElement): Preview {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   container.appendChild(renderer.domElement);
 
-  const { scene, camera } = createStage(7.4);
+  const { scene, camera } = createStage(5.4);
   const turntable = new THREE.Group();
   scene.add(turntable);
 

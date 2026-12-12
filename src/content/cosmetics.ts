@@ -17,6 +17,6 @@ export const HATS: CosmeticItem[] = [
 export const NECKS: CosmeticItem[] = [
   { id: 'none', name: 'None' },
   { id: 'scarf', name: 'Scarf' },
-  { id: 'teeth', name: 'Fang cord' },
-  { id: 'chain', name: 'Gold chain' },
+  { id: 'teeth', name: 'Fangs' },
+  { id: 'chain', name: 'Chain' },
 ];

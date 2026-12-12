@@ -16,7 +16,7 @@ export function thumbnail(look: Look): string {
   if (!studio) {
     const renderer = createStageRenderer({ preserveDrawingBuffer: true });
     renderer.setSize(SIZE, SIZE, false);
-    studio = { renderer, ...createStage(6.6) };
+    studio = { renderer, ...createStage(4.9) };
   }
 
   const model = buildCharacter(look);
