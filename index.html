@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <!-- [pwa] Installable app: manifest, icons and the iOS Home Screen tags -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Brr-zerker" />
+    <meta name="application-name" content="Brr-zerker" />
+    <meta name="theme-color" content="#1f7fc4" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Brr-zerker</title>
   </head>
   <body>
@@ -30,5 +40,6 @@
       </p>
     </div>
     <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="/src/pwa.ts"></script>
   </body>
 </html>
