@@ -649,7 +649,7 @@
     <div>
       <div class="kicker"><span class="dot" style="--c: var(--cyan)"><svg class="ico-s"><use href="#i-flake"/></svg></span>The idea</div>
       <h2 class="title">Quake movement.<br><span class="i">Snowball ammo.</span></h2>
-      <p class="lede">A fast, goofy arena game in a browser tab. <b>No download, no account.</b></p>
+      <p class="lede">A fast, goofy arena game in a browser tab. <b style="white-space: nowrap">No download, no account.</b></p>
       <div class="movechips">
         <span class="chip">Strafe-jump</span><span class="chip">Bunny hop</span><span class="chip">Dodge</span><span class="chip">Wall dodge</span><span class="chip">Slide</span><span class="chip">Ice</span><span class="chip">Jump pads</span>
       </div>
@@ -727,12 +727,12 @@
       <div class="panel stats">
         <h5>Every fighter plays different</h5>
         <div class="stat-grid">
-          <div><b>Polar Bear</b><span>120 HP · slow</span></div>
-          <div><b>Flint</b><span>110 HP · −5%</span></div>
-          <div><b>Snowman</b><span>100 HP · base</span></div>
-          <div><b>Pelt</b><span>100 HP · base</span></div>
-          <div><b>Ridge</b><span>95 HP · +5%</span></div>
-          <div><b>Penguin</b><span>90 HP · fast</span></div>
+          <div><b>Polar Bear</b><span>120 HP · −10% speed</span></div>
+          <div><b>Flint</b><span>110 HP · −5% speed</span></div>
+          <div><b>Snowman</b><span>100 HP · base speed</span></div>
+          <div><b>Pelt</b><span>100 HP · base speed</span></div>
+          <div><b>Ridge</b><span>95 HP · +5% speed</span></div>
+          <div><b>Penguin</b><span>90 HP · +10% speed</span></div>
         </div>
         <p class="ab"><kbd>E</kbd> Penguin <b>Belly Slide</b> · Bear <b>Ground Slam</b></p>
       </div>
@@ -850,7 +850,7 @@
   <aside class="notes">
     <ul>
       <li><b>1:00–3:00 (2 min).</b> "<b>Scan the QR</b>: it drops you into the <b>#pvd</b> match." Game tab (<b>B</b> blanks this screen).</li>
-      <li><b>+0:00–0:20</b> <b>Quick match</b> joins the running match → <b>Locker</b> (Snowman, Viking hat) → <b>Ready!</b> New match? "3-2-1 Fight!"</li>
+      <li><b>+0:00–0:20</b> <b>Quick match</b> joins the biggest open match (#pvd once the room has scanned; to be sure, open the #pvd link: the button says Play) → <b>Locker</b> (Snowman, Viking hat) → <b>Ready!</b> New match? "3-2-1 Fight!"</li>
       <li><b>+0:20–0:50</b> East jump pad onto the stone tower: grab the <b>Avalanche Launcher</b> (minimap). Blast someone: the shockwave throws them across the arena. Blast your feet to snow-jump.</li>
       <li><b>+0:50–1:20</b> Freeze two fast: <b>DOUBLE / TRIPLE FREEZE</b> splash and Santa: "<b>Ho ho ho!</b>" First to 10 freezes or 5:00 gets the podium (don't wait for it).</li>
       <li><b>+1:20–1:40</b> Let someone freeze me: <b>crying Santa</b>, "Ho ho... oh no!", thaw countdown.</li>
@@ -972,7 +972,7 @@
     <ul>
       <li><b>3:00–3:40 (40 s).</b> Three.js, low-poly. Movement is our own Quake-style code; Rapier only does collision, at a fixed 60 Hz.</li>
       <li><b>No game server.</b> Trystero finds players over public Nostr relays (the lobby and Matches list), then WebRTC goes direct. One peer is elected <b>host</b> and runs the match clock; if it leaves, the next one takes over.</li>
-      <li>Every sound effect is synthesized live in Web Audio; Santa's lines are pre-recorded edge-tts clips.</li>
+      <li>Every sound effect is synthesized live in Web Audio; Santa's lines are pre-generated edge-tts clips, shipped as files.</li>
       <li>It's a <b>PWA</b>: the service worker caches the game, so it opens offline. CI ships to GitHub Pages; <b>184 Vitest tests</b> cover the pure logic.</li>
       <li>Accounts (Auth0 + <code>node:sqlite</code> coins) are built, <b>not switched on</b> live.</li>
     </ul>
