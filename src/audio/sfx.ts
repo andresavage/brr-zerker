@@ -212,6 +212,26 @@ export class Sfx {
     this.tone(v, 'triangle', 1568, 1568, t + 0.09, 0.25, 0.15);
   }
 
+  /** Grabbed something off a pedestal: quick bright two-note blip. Power-ups get a bigger chord. Positional for peers. */
+  pickup(powerup = false, at?: Point) {
+    const v = this.voice(at, at ? 0.3 : 0.45, true);
+    if (!v) return;
+    const t = this.now();
+    this.tone(v, 'triangle', 880, 1320, t, 0.08, 0.5);
+    this.tone(v, 'sine', 1760, 1760, t + 0.06, 0.12, 0.35);
+    this.noiseBurst(v, 'highpass', 5000, 7000, 0.6, t, 0.05, 0.12);
+    if (powerup) [523, 659, 784, 1047].forEach((f, i) => this.tone(v, 'sawtooth', f, f, t + 0.1 + i * 0.05, 0.35, 0.12));
+  }
+
+  /** A power-up just reappeared on the map: low swell under a shimmer, so players hear where to fight. */
+  powerupSpawn(at?: Point) {
+    const v = this.voice(at, 0.45, true);
+    if (!v) return;
+    const t = this.now();
+    this.tone(v, 'sine', 110, 220, t, 0.7, 0.5);
+    [1568, 2093, 2637].forEach((f, i) => this.tone(v, 'triangle', f, f, t + 0.2 + i * 0.08, 0.4, 0.15));
+  }
+
   jump() {
     const v = this.voice(undefined, 0.18);
     if (!v) return;

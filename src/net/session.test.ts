@@ -41,6 +41,9 @@ const events = () => ({
   onThrow: vi.fn(),
   onHit: vi.fn(),
   onFreeze: vi.fn(),
+  onPickup: vi.fn(),
+  onPickupSync: vi.fn(),
+  pickupSnapshot: () => ({ left: [] }),
 });
 
 describe('Session hello', () => {
