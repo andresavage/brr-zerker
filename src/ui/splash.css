@@ -437,10 +437,10 @@
   }
 }
 
-/* Touch: a little higher and smaller, clear of the thumbs and the crosshair */
+/* Touch: below the pause button, smaller, and still well above the crosshair */
 .brr-touch #splash {
-  top: calc(var(--safe-top, 0px) + 9vh);
-  --fs: clamp(24px, min(6vw, 11vh), 64px);
+  top: calc(var(--safe-top, 0px) + 64px);
+  --fs: clamp(22px, min(5.4vw, 10.5vh), 60px);
 }
 
 @media (prefers-reduced-motion: reduce) {
