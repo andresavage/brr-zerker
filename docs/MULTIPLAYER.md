@@ -104,3 +104,17 @@ more well-known room, the **lobby** (`lobby-v1`), used only to advertise matches
   https://lmartins18.github.io/brr-zerker/.
 - **Debugging:** dev builds expose `window.brr` (`session`, `lobby`, `remotes`, `player`, `combat`).
   `brr.lobby.live()` shows the listings this browser sees. `brr.session.peerIds` shows who you're connected to.
+
+## Players who go quiet
+
+A player we haven't received a movement update from for **5 seconds** is treated as gone: hidden, unhittable, left
+out of the player count, the scoreboard and the lobby's player count. This covers crashed tabs and dropped Wi-Fi,
+which WebRTC can take a long time to report, plus background tabs (browsers pause the game loop there). They
+reappear as soon as updates resume. A clean exit (closing the tab) is still reported straight away.
+
+## Testing without joining real matches
+
+In dev builds (`npm run dev` / `npx vite --host`), add `?app=<anything>` to the URL, e.g.
+`https://192.168.1.20:5173/?app=mytest#room1`. That client uses its own network namespace (rooms and lobby), so
+automated or experimental clients never appear in, or Quick-match into, real players' matches. Production builds
+ignore the parameter.

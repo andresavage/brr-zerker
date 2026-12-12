@@ -104,8 +104,17 @@ function addFreeze(byPeerId: string) {
   showScores();
 }
 
+/** Players we've heard from recently, plus us. Silent ones (crashed, dropped, backgrounded) don't count. */
+function activePlayerCount(now = performance.now()) {
+  let count = 1;
+  for (const { remote } of remotes.values()) if (remote.isActive(now)) count++;
+  return count;
+}
+
 function showScores() {
-  const rows = [...scores].map(([key, score]) => ({
+  const now = performance.now();
+  const visible = [...scores].filter(([key]) => key === 'me' || (remotes.get(key)?.remote.isActive(now) ?? false));
+  const rows = visible.map(([key, score]) => ({
     name: key === 'me' ? name : (remotes.get(key)?.remote.name ?? 'Someone'),
     score,
     me: key === 'me',
@@ -168,19 +177,30 @@ function removeRemote(peerId: string) {
   return entry;
 }
 
+let presenceKey = '';
+/** Once a second: if anyone went quiet or came back, refresh the scoreboard and player count. */
+setInterval(() => {
+  const now = performance.now();
+  const key = [...remotes].map(([id, { remote }]) => `${id}:${remote.isActive(now) ? 1 : 0}`).join(',');
+  if (key === presenceKey) return;
+  presenceKey = key;
+  showScores();
+  if (session) hud.setPlayerCount(activePlayerCount(now));
+}, 1000);
+
 /** Opens a match; the handlers keep the game in sync with the other players in it. */
 function openSession(room: string) {
   return new Session(room, { name, look }, {
     onPeerJoin(peerId) {
       remoteFor(peerId);
-      hud.setPlayerCount(remotes.size + 1);
+      hud.setPlayerCount(activePlayerCount());
     },
     onPeerLeave(peerId) {
       const entry = removeRemote(peerId);
       if (!entry) return;
       hud.feed(`${entry.remote.name} left`);
       showScores();
-      hud.setPlayerCount(remotes.size + 1);
+      hud.setPlayerCount(activePlayerCount());
     },
     onHello(peerId, hello) {
       const { remote, view } = remoteFor(peerId);
@@ -271,7 +291,7 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined;
 
 function currentListing(): Listing | null {
   if (!session) return null;
-  return { room: session.roomId, players: session.peerCount + 1, hostName: name, map: iglooYard.name, max: MAX_PLAYERS };
+  return { room: session.roomId, players: activePlayerCount(), hostName: name, map: iglooYard.name, max: MAX_PLAYERS };
 }
 
 /** Quick match: join the fullest open match; if none shows up within a few seconds, start one. */

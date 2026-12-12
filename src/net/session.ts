@@ -1,7 +1,17 @@
 import { joinRoom } from 'trystero';
 import type { FreezeEvent, HitEvent, Hello, ThrowEvent } from './protocol';
 
-export const APP_ID = 'brr-zerker.lmartins18.com';
+const LIVE_APP_ID = 'brr-zerker.lmartins18.com';
+
+/**
+ * Network namespace for rooms and the lobby. Dev builds accept `?app=<name>` so automated tests run in their own
+ * namespace and never show up in (or join) real players' matches. Production always uses the live one.
+ */
+export const APP_ID = (() => {
+  if (!import.meta.env.DEV || typeof location === 'undefined') return LIVE_APP_ID;
+  const test = new URLSearchParams(location.search).get('app')?.replace(/[^a-z0-9-]/gi, '');
+  return test ? `${LIVE_APP_ID}.${test}` : LIVE_APP_ID;
+})();
 /** Pre-negotiated data channel id for movement updates. Trystero's own channel is not negotiated, so ids can't clash. */
 const FAST_CHANNEL_ID = 101;
 
