@@ -31,11 +31,13 @@ src/sim/                 Gameplay simulation (no rendering, no DOM)
   arena.ts               Rapier collision world built from map data
   snowballs.ts           Snowballs in flight (ray-cast so they can't tunnel)
 src/content/maps/        Map data (Igloo Yard greybox)
-src/render/              Three.js views: arena, sky + snowfall, snowballs
+src/render/              Three.js views: arena, sky + snowfall, snowballs, players
+  characters/            Penguin, Polar Bear and Snowman models built from primitives
 src/net/                 Peer-to-peer session, wire protocol, smoothed remote players
 src/input/               Keyboard + pointer-locked mouse -> input frames
 src/ui/                  HTML HUD, player name/room/color
 docs/SPEC.md             Game spec
+preview.html             Dev-only character turntable (http://localhost:5173/preview.html?view=front)
 ```
 
 ## Multiplayer

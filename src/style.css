@@ -231,6 +231,10 @@ canvas {
     font-size: 48px;
   }
 
+  .character-card strong {
+    font-size: 14px;
+  }
+
   .character-flavor {
     display: none;
   }

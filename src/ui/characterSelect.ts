@@ -5,7 +5,7 @@ const CHARACTER_KEY = 'brr-zerker.character';
 const THUMBNAIL_SCARF = 0xe8453c;
 
 const CARDS: Record<CharacterKind, { name: string; flavor: string; icon: string }> = {
-  penguin: { name: 'Penguin', flavor: 'Small, quick and slippery. Gone before you can aim.', icon: '🐧' },
+  penguin: { name: 'Penguin', flavor: 'Small, quick and slippery. Hard to hit.', icon: '🐧' },
   polarBear: { name: 'Polar Bear', flavor: 'Big, tough and hits the ground hard.', icon: '🐻‍❄️' },
   snowman: { name: 'Snowman', flavor: 'Packs on snow from every hit it takes.', icon: '⛄' },
 };

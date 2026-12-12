@@ -64,17 +64,18 @@ export class PlayerView {
 
   setName(name: string) {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 64;
+    // Drawn at 2x so the tag stays crisp up close
+    canvas.width = 512;
+    canvas.height = 128;
     const ctx = canvas.getContext('2d')!;
-    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.font = 'bold 60px system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 12;
     ctx.strokeStyle = 'rgba(16, 36, 56, 0.85)';
-    ctx.strokeText(name, 128, 32);
+    ctx.strokeText(name, 256, 64, 496);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(name, 128, 32);
+    ctx.fillText(name, 256, 64, 496);
     const material = this.label.material;
     material.map?.dispose();
     material.map = new THREE.CanvasTexture(canvas);
