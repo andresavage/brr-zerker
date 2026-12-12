@@ -212,6 +212,66 @@ export class Sfx {
     if (at) this.frozen(at);
   }
 
+  /** [santa] Your own freeze: a sad trombone, then a sad Santa says "Ho ho... oh no!" (unless the announcer is busy). */
+  sadSanta() {
+    this.sadTrombone();
+    if (!this.speaking) this.announce('Ho ho... oh no!', 0.9);
+  }
+
+  /** [santa] A muted trombone going "wah wah wah wahhh": a semitone down each time, the last one long and wobbling. */
+  sadTrombone() {
+    const v = this.voice(undefined, 0.4, true);
+    if (!v) return;
+    const ctx = this.ctx!;
+    const t = this.now() + 0.04;
+    // [Hz, start (s), duration (s)]: B flat, A, A flat, then a long G
+    const notes: [number, number, number][] = [
+      [233.1, 0, 0.22],
+      [220, 0.24, 0.22],
+      [207.7, 0.48, 0.22],
+      [196, 0.72, 0.8],
+    ];
+    for (const [f, at, duration] of notes) {
+      const start = t + at;
+      const last = duration > 0.5;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(f * 1.03, start);
+      osc.frequency.exponentialRampToValueAtTime(f, start + 0.06);
+      if (last) osc.frequency.exponentialRampToValueAtTime(f * 0.93, start + duration);
+      // The plunger mute: a resonant lowpass that opens on each "wah" and closes again
+      const mute = ctx.createBiquadFilter();
+      mute.type = 'lowpass';
+      mute.Q.value = 5;
+      mute.frequency.setValueAtTime(300, start);
+      mute.frequency.exponentialRampToValueAtTime(1400, start + 0.09);
+      mute.frequency.exponentialRampToValueAtTime(450, start + duration);
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.0001, start);
+      env.gain.exponentialRampToValueAtTime(0.45, start + 0.04);
+      env.gain.setValueAtTime(0.45, start + duration * 0.7);
+      env.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      osc.connect(mute).connect(env).connect(v.input);
+      osc.start(start);
+      osc.stop(start + duration + 0.02);
+      this.track(v, osc, mute, env);
+      if (!last) continue;
+      // The held note wobbles: vibrato on the pitch and on the mute
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 6;
+      const vibrato = ctx.createGain();
+      vibrato.gain.setValueAtTime(0, start);
+      vibrato.gain.linearRampToValueAtTime(8, start + 0.25);
+      const wah = ctx.createGain();
+      wah.gain.value = 250;
+      lfo.connect(vibrato).connect(osc.frequency);
+      lfo.connect(wah).connect(mute.frequency);
+      lfo.start(start);
+      lfo.stop(start + duration + 0.02);
+      this.track(v, lfo, vibrato, wah);
+    }
+  }
+
   /** Back in the game after a freeze. */
   respawn() {
     const v = this.voice(undefined, 0.4, true);

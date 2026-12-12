@@ -402,6 +402,7 @@ function openSession(room: string) {
         hud.feed(`${nameOf(peerId)} froze you!`);
         hud.showFrozen(nameOf(peerId));
         sfx.frozen(); // [fx]
+        sfx.sadSanta(); // [santa] wah-wah-wahhh and "Ho ho... oh no!"
         buffs.clear(); // [powerups] power-ups end on freeze
       }
     },

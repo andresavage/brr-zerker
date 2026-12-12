@@ -33,7 +33,7 @@ describe('announcer clips', () => {
     expect(announcerClip('DOUBLE FREEZE')).toBe('double-freeze');
     expect(announcerClip('Brrr-zerk!')).toBe('brr-zerk');
     expect(announcerClip('Hello')).toBeNull();
-    expect(ANNOUNCER_CLIPS).toHaveLength(15);
+    expect(ANNOUNCER_CLIPS).toHaveLength(16); // [santa] +1
   });
 
   it('[match] has a clip on disk for every match line', () => {
@@ -42,6 +42,12 @@ describe('announcer clips', () => {
       expect(clip, phrase).not.toBeNull();
       expect(files, phrase).toContain(`../../public/audio/announcer/${clip}.mp3`);
     }
+  });
+
+  it('[santa] has the sad Santa clip on disk', () => {
+    const clip = announcerClip('Ho ho... oh no!');
+    expect(clip).toBe('santa-sad');
+    expect(files).toContain(`../../public/audio/announcer/${clip}.mp3`);
   });
 
   it('resolves clips relative to the page, under a subpath too', () => {

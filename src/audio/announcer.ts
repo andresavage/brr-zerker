@@ -20,6 +20,8 @@ const CLIPS: Record<string, string> = {
   oneminuteremaining: 'one-minute',
   fight: 'fight',
   newround: 'round',
+  // [santa] Your own freeze
+  hohoohno: 'santa-sad',
 };
 
 /** Every clip, for preloading. */
