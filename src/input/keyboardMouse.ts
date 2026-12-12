@@ -1,8 +1,8 @@
 import type { InputFrame } from '../sim/input';
+import { clampPitch, type InputDevice } from './device';
 
 const DOUBLE_TAP_MS = 250;
 const SENSITIVITY = 0.0022;
-const PITCH_LIMIT = Math.PI / 2 - 0.01;
 
 const DIRECTION_KEYS: Record<string, { x: number; z: number }> = {
   KeyW: { x: 0, z: 1 },
@@ -12,10 +12,10 @@ const DIRECTION_KEYS: Record<string, { x: number; z: number }> = {
 };
 
 /** Keyboard + pointer-locked mouse. Crouch is C rather than Ctrl, because Ctrl+W closes the browser tab. */
-export class KeyboardMouse {
+export class KeyboardMouse implements InputDevice {
   yaw = 0;
   pitch = 0;
-  onLockChange?: (locked: boolean) => void;
+  onActiveChange?: (active: boolean) => void;
 
   private readonly target: HTMLElement;
   private readonly held = new Set<string>();
@@ -30,12 +30,12 @@ export class KeyboardMouse {
     });
     document.addEventListener('pointerlockchange', () => {
       if (!this.locked) this.held.clear();
-      this.onLockChange?.(this.locked);
+      this.onActiveChange?.(this.locked);
     });
     document.addEventListener('mousemove', (e) => {
       if (!this.locked) return;
       this.yaw -= e.movementX * SENSITIVITY;
-      this.pitch = Math.max(-PITCH_LIMIT, Math.min(PITCH_LIMIT, this.pitch - e.movementY * SENSITIVITY));
+      this.pitch = clampPitch(this.pitch - e.movementY * SENSITIVITY);
     });
     document.addEventListener('mousedown', (e) => {
       if (this.locked && e.button === 0) this.pendingFire = true;
