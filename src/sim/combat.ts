@@ -124,6 +124,8 @@ export class Combat {
   /** [match] A new round: thawed, full health, spawn protection. */
   reset() {
     this.frozenFor = 0;
+    this.snowpack.clear();
+    this.armor = 0;
     this.health = this.maxHealth;
     this.protectedFor = COMBAT.spawnProtection;
   }

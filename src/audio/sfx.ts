@@ -303,6 +303,44 @@ export class Sfx {
     this.tone(v, 'sine', 1568, 1568, t + 0.1, 0.22, 0.6);
   }
 
+  // ---- [match] Match flow ----
+
+  /** Countdown beep: a short square blip; the last one ("Fight!") is higher and longer. */
+  matchBeep(final = false) {
+    const v = this.voice(undefined, 0.35, true);
+    if (!v) return;
+    const t = this.now();
+    const f = final ? 1318.5 : 659.25;
+    this.tone(v, 'square', f, f, t, final ? 0.45 : 0.14, 0.18, 0.004, 3200);
+    this.tone(v, 'sine', f * 2, f * 2, t, final ? 0.4 : 0.12, 0.12);
+  }
+
+  /** Victory fanfare: a rising brass-ish arpeggio into a held major chord over an ice-crack shimmer. */
+  fanfare() {
+    const v = this.voice(undefined, 0.5, true);
+    if (!v) return;
+    const t = this.now() + 0.05;
+    const C = 523.25;
+    const notes = [0, 4, 7, 12];
+    notes.forEach((step, i) => {
+      const f = C * Math.pow(2, step / 12);
+      this.tone(v, 'sawtooth', f, f, t + i * 0.13, 0.16, 0.12, 0.01, 2400);
+      this.tone(v, 'triangle', f, f, t + i * 0.13, 0.18, 0.2);
+    });
+    const hold = t + notes.length * 0.13;
+    for (const step of [0, 4, 7, 12, 16]) {
+      const f = C * Math.pow(2, step / 12);
+      this.tone(v, 'sawtooth', f, f * 1.002, hold, 1.4, 0.07, 0.03, 2000);
+      this.tone(v, 'triangle', f, f, hold, 1.5, 0.12, 0.02);
+    }
+    this.tone(v, 'sine', 130.8, 65.4, hold, 0.9, 0.5); // boom
+    this.noiseBurst(v, 'highpass', 6000, 11000, 0.6, hold, 1.2, 0.14, 0.02);
+    for (let i = 0; i < 6; i++) {
+      const f = C * 4 * Math.pow(2, [0, 4, 7, 12, 7, 16][i] / 12);
+      this.tone(v, 'sine', f, f, hold + 0.1 + i * 0.07, 0.3, 0.08);
+    }
+  }
+
   // ---- [streaks] Freeze-streak splashes ----
 
   /**

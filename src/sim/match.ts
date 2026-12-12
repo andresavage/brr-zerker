@@ -27,7 +27,7 @@ export interface MatchSettings {
  * The defaults, or in dev builds `?target=3&matchSeconds=30` for testing. Production ignores the URL.
  */
 export function matchSettings(search: string, dev: boolean): MatchSettings {
-  const settings = { target: MATCH.target, seconds: MATCH.seconds };
+  const settings: MatchSettings = { target: MATCH.target, seconds: MATCH.seconds };
   if (!dev) return settings;
   const params = new URLSearchParams(search);
   const target = Number(params.get('target'));
