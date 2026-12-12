@@ -24,6 +24,9 @@ import { roomFromUrl } from './ui/identity';
 import { loadLoadout } from './ui/loadout';
 import { createMenus } from './ui/menus';
 import { loadName, saveName } from './ui/playerName';
+import { Footsteps } from './audio/footsteps'; // [fx]
+import { sfx } from './audio/sfx'; // [fx]
+import { SplatView } from './render/splatView'; // [fx]
 
 const HORIZONTAL_FOV = 100;
 const MAX_FRAME_TIME = 0.25;
@@ -44,6 +47,7 @@ camera.rotation.order = 'YXZ';
 const sky = createSky(scene);
 scene.add(buildArenaView(iglooYard));
 const snowballView = new SnowballView(scene);
+const splats = new SplatView(scene); // [fx]
 
 const arena = new Arena(iglooYard);
 const randomSpawn = () => iglooYard.spawns[Math.floor(Math.random() * iglooYard.spawns.length)];
@@ -52,6 +56,8 @@ const snowballs = new Snowballs(arena);
 const combat = new Combat();
 
 const hud = new Hud();
+const footsteps = new Footsteps(sfx); // [fx]
+sfx.onMuteChange = (muted) => hud.feed(muted ? 'Sound off (M)' : 'Sound on (M)'); // [fx]
 account.init(); // [account] coin counter + optional login (hidden without VITE_AUTH0_* config)
 // Input device: on-screen touch controls on phones and tablets, keyboard + mouse everywhere else
 const input: InputDevice = isTouchDevice() ? new TouchControls(renderer.domElement) : new KeyboardMouse(renderer.domElement);
@@ -102,6 +108,14 @@ function remoteFor(peerId: string) {
   return entry;
 }
 
+/** [fx] Snow flying off whatever a snowball hit, and the sound of it. */
+function splatFx(collider: RAPIER.Collider, point: THREE.Vector3, normal: THREE.Vector3) {
+  sfx.splat(point);
+  if (collider === player.collider) return; // hit us: the hurt sound and HUD flash cover it
+  if (colliderOwners.has(collider.handle)) splats.puff(point, normal);
+  else splats.impact(point, normal);
+}
+
 const nameOf = (peerId: string) => (peerId === session.selfId ? 'you' : (remotes.get(peerId)?.remote.name ?? 'Someone'));
 
 if (!window.isSecureContext) {
@@ -137,6 +151,7 @@ const session = new Session(
       view.setLook(parseLook(hello.look));
       // Later hellos are name or loadout changes, not new arrivals
       if (!greeted.has(peerId)) hud.feed(`${remote.name} joined`);
+      if (!greeted.has(peerId)) sfx.joined(); // [fx]
       greeted.add(peerId);
       if (!scores.has(peerId)) scores.set(peerId, 0);
       showScores();
@@ -148,12 +163,14 @@ const session = new Session(
     onThrow(peerId, event) {
       const owner = remotes.get(peerId)?.remote.collider ?? null;
       snowballs.throw(new THREE.Vector3(...event.origin), new THREE.Vector3(...event.aim), owner, false);
+      sfx.throw({ x: event.origin[0], y: event.origin[1], z: event.origin[2] }); // [fx]
     },
     onHit(peerId, event) {
       if (event.target !== session.selfId) return;
       const result = combat.takeHit(COMBAT.snowballDamage);
       if (result === 'ignored') return;
       hud.hurt();
+      sfx.hurt(); // [fx]
       player.knockback(new THREE.Vector3(...event.direction), COMBAT.knockbackSpeed, COMBAT.knockbackLift);
       hud.setHealth(combat.health);
       if (result === 'frozen') {
@@ -161,12 +178,14 @@ const session = new Session(
         addFreeze(peerId);
         hud.feed(`${nameOf(peerId)} froze you!`);
         hud.showFrozen(nameOf(peerId));
+        sfx.frozen(); // [fx]
       }
     },
     onFreeze(peerId, event) {
       addFreeze(event.by);
       const by = event.by === session.selfId ? 'You' : nameOf(event.by);
       hud.feed(`${by} froze ${nameOf(peerId)}`);
+      sfx.otherFrozen(remotes.get(peerId)?.remote.position); // [fx]
     },
   },
 );
@@ -179,6 +198,7 @@ const menus = createMenus({
     look = lookFromLoadout(loadout);
     session.sendHello({ name, look });
     showScores();
+    sfx.unlock(); // [fx] the Ready click is the user gesture Safari needs before audio can start
     // Called from the Ready click/tap, so pointer lock and fullscreen are allowed
     input.activate();
   },
@@ -187,6 +207,7 @@ const menus = createMenus({
 
 // Lets automated browser tests inspect the multiplayer state; stripped from production builds
 if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat } });
+if (import.meta.env.DEV) Object.assign(window, { brrFx: { sfx, splats, snowballs, input } }); // [fx]
 
 function fitToWindow() {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -240,22 +261,29 @@ renderer.setAnimationLoop((time) => {
       player.eye(eye);
       hud.setHealth(combat.health);
       hud.hideFrozen();
+      sfx.respawn(); // [fx]
     }
     previousEye.copy(eye);
     player.tick(frame, TICK);
     player.eye(eye);
+    sfx.movement(player.events); // [fx]
+    footsteps.tickLocal(player.velocity, player.grounded && !player.sliding, arena.isOnIce(player.position), TICK); // [fx]
+    footsteps.tickRemotes(remotes.values(), TICK); // [fx]
     if (frame.fire) {
       combat.onFire();
       aimDirection(frame.yaw, frame.pitch);
       snowballs.throw(eye, aim, player.collider, true);
+      sfx.throw(); // [fx]
       session.sendThrow({ origin: [eye.x, eye.y, eye.z], aim: [aim.x, aim.y, aim.z] });
     }
-    snowballs.tick(TICK, (ball, collider) => {
+    snowballs.tick(TICK, (ball, collider, point, normal) => {
+      splatFx(collider, point, normal); // [fx]
       const target = colliderOwners.get(collider.handle);
       if (!ball.mine || !target || remotes.get(target)?.remote.frozen) return;
       const { x, y, z } = ball.velocity;
       session.sendHit({ target, direction: [x, y, z] });
       hud.hitConfirmed(++hits);
+      sfx.hitConfirm(); // [fx]
       account.awardCoins(1, 'snowball-hit'); // [account] +1 coin per hit on another player
     });
     arena.step();
@@ -296,6 +324,8 @@ renderer.setAnimationLoop((time) => {
     view.update(remote);
   }
   sky.update(frameTime);
+  sfx.setListener(camera.position, camera.rotation.y); // [fx]
+  splats.update(frameTime); // [fx]
   snowballView.sync(snowballs.active, alpha * TICK);
   hud.update(frameTime, Math.hypot(player.velocity.x, player.velocity.z));
   renderer.render(scene, camera);
