@@ -9,6 +9,10 @@ export interface PlayerState {
   velocity: [number, number, number];
   yaw: number;
   pitch: number;
+  /** [abilityanim] Penguin Belly Slide in progress (bit 10); false from older clients. */
+  bellySliding: boolean;
+  /** [abilityanim] Bear Ground Slam: diving or just landed (bit 11); false from older clients. */
+  slamming: boolean;
   crouching: boolean;
   frozen: boolean;
   health: number;
@@ -70,6 +74,20 @@ const STACKS_MASK = 0b111;
 /** [powerups] Power-up flags, above the stacks bits; older clients send 0 there. */
 const INVISIBLE = 1 << 5;
 const BRRZERK = 1 << 6;
+// [abilityanim] Ability animation flags. Bits 7-9 hold the weapon in hand; older clients send 0 here.
+const BELLY_SLIDING = 1 << 10;
+const SLAMMING = 1 << 11;
+
+/** [abilityanim] Sets the ability animation bits on an encoded state packet (whatever else encodeState packs). */
+export function withAbilityFlags(state: Float32Array<ArrayBuffer>, bellySliding: boolean, slamming: boolean) {
+  state[9] = state[9] | (bellySliding ? BELLY_SLIDING : 0) | (slamming ? SLAMMING : 0);
+  return state;
+}
+
+/** [abilityanim] Reads the ability animation bits from the flags float. */
+export function abilityFlags(flags: number) {
+  return { bellySliding: (flags & BELLY_SLIDING) !== 0, slamming: (flags & SLAMMING) !== 0 };
+}
 
 export function encodeState(
   time: number,
@@ -112,6 +130,7 @@ export function decodeState(data: unknown): PlayerState | null {
     velocity: [floats[4], floats[5], floats[6]],
     yaw: floats[7],
     pitch: floats[8],
+    ...abilityFlags(floats[9]), // [abilityanim]
     crouching: (floats[9] & CROUCHING) !== 0,
     frozen: (floats[9] & FROZEN) !== 0,
     health: floats[10],

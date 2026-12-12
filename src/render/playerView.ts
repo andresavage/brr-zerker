@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { buildRiggedCharacter, disposeCharacter, type Look, type Rig } from './characters';
 import { advancePhase, IDLE_ARM_SWAY, limbSwing, localVelocity } from './gait';
 import { packScale } from '../sim/snowpack'; // [abilities]
+import { ABILITY } from '../sim/abilities'; // [abilityanim]
+import { approach, impactCurve, SLIDE_BLEND_RATE, slamPose, slidePose, type SlamPhase } from './abilityPose'; // [abilityanim]
 
 /** What the view needs from a player each frame; `RemotePlayer` provides it. */
 export interface PlayerPose {
@@ -9,6 +11,10 @@ export interface PlayerPose {
   readonly position: THREE.Vector3;
   readonly yaw: number;
   readonly crouching: boolean;
+  /** [abilityanim] Penguin Belly Slide: flopped onto the belly. */
+  readonly bellySliding?: boolean;
+  /** [abilityanim] Bear Ground Slam: diving, or just landed. */
+  readonly slamPhase?: SlamPhase;
   /** Frozen players are hidden until they respawn. */
   readonly frozen: boolean;
   /** [abilities] Snowman Snowpack stacks: the whole player grows with each one. */
@@ -79,6 +85,11 @@ export class PlayerView {
   /** Offsets the idle bob so players standing together don't breathe in sync. */
   private readonly idleOffset = Math.random() * 10;
   private growth = 1; // [abilities]
+  // [abilityanim] Belly Slide flop (0..1), slam dive (0..1), and when the slam's landing was first seen
+  private slideBlend = 0;
+  private diveBlend = 0;
+  private impactAt = -Infinity;
+  private lastSlamPhase: SlamPhase = 'none';
   // [powerups] Whiteout swaps every mesh to GHOST; originals are kept to swap back.
   private ghosted = false;
   private readonly originals = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
@@ -165,7 +176,8 @@ export class PlayerView {
     const leanForward = THREE.MathUtils.clamp(local.forward / FULL_WALK_SPEED, -1, 1);
     const leanRight = THREE.MathUtils.clamp(local.right / FULL_WALK_SPEED, -1, 1);
 
-    this.crouch = THREE.MathUtils.damp(this.crouch, pose.crouching ? CROUCH_SCALE : 1, 18, dt || 1);
+    // [abilityanim] a belly slide counts as crouching, but the flop replaces the squash
+    this.crouch = THREE.MathUtils.damp(this.crouch, pose.crouching && !pose.bellySliding ? CROUCH_SCALE : 1, 18, dt || 1);
     this.body.scale.y = this.crouch;
     this.label.position.y = this.height * this.crouch + LABEL_GAP;
 
@@ -177,6 +189,7 @@ export class PlayerView {
     model.rotation.x = GAIT.lean * leanForward;
     model.scale.set(1 - idle * 0.015, 1 + idle * 0.025, 1 - idle * 0.015);
     this.swingLimbs(walk, idle);
+    this.abilityPose(pose, now, dt); // [abilityanim]
 
     // [abilities] Snowpack growth, eased; scales about the feet, name tag included
     this.growth = THREE.MathUtils.damp(this.growth, packScale(pose.stacks ?? 0), 8, dt || 1);
@@ -207,6 +220,48 @@ export class PlayerView {
       for (const [mesh, material] of this.originals) mesh.material = material;
       this.originals.clear();
     }
+  }
+
+  /**
+   * [abilityanim] Belly Slide and Ground Slam, layered over the walk: the more the ability pose is in,
+   * the less of the walk shows. Runs after swingLimbs, so it has the last word on the model and limbs.
+   */
+  private abilityPose(pose: PlayerPose, now: number, dt: number) {
+    const phase = pose.slamPhase ?? 'none';
+    if (phase === 'impact' && this.lastSlamPhase !== 'impact') this.impactAt = now;
+    this.lastSlamPhase = phase;
+    this.slideBlend = approach(this.slideBlend, pose.bellySliding ? 1 : 0, SLIDE_BLEND_RATE, dt);
+    // The dive pose snaps in fast (a dive is short) and holds through the landing
+    this.diveBlend = approach(this.diveBlend, phase === 'none' ? 0 : 1, phase === 'dive' ? 30 : 8, dt);
+    const impact = impactCurve(now - this.impactAt, ABILITY.slam.impactTime + 0.05);
+
+    let p;
+    let weight;
+    if (this.slideBlend > 0.002) {
+      p = slidePose(this.slideBlend, this.height, now);
+      weight = this.slideBlend;
+    } else if (this.diveBlend > 0.002 || impact > 0) {
+      p = slamPose(this.diveBlend, impact);
+      weight = Math.max(this.diveBlend, impact);
+    } else {
+      this.model.position.z = 0;
+      return;
+    }
+    const keep = 1 - weight;
+    const model = this.model;
+    model.rotation.x = model.rotation.x * keep + p.pitch;
+    model.rotation.z = model.rotation.z * keep + p.roll;
+    model.position.y = model.position.y * keep + p.lift;
+    model.position.z = p.forward;
+    model.scale.y *= p.squash;
+    const widen = 1 + (1 - p.squash) * 0.6;
+    model.scale.x *= widen;
+    model.scale.z *= widen;
+    for (const { joint, side } of this.rig.arms) {
+      joint.rotation.x = joint.rotation.x * keep + p.armX;
+      joint.rotation.z = joint.rotation.z * keep + side * p.armSpread;
+    }
+    for (const { joint } of this.rig.legs) joint.rotation.x = joint.rotation.x * keep + p.legX;
   }
 
   /** Legs and arms swing with the walk phase; arms sway out with the idle breathing. */

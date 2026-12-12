@@ -24,6 +24,14 @@ export class Hud {
   /** Active ability readiness (Penguin Belly Slide, Bear Ground Slam). */
   private readonly ability = document.createElement('div');
   private abilityShown = '';
+  // [abilityanim] label text, cooldown bar fraction, "not in the air" hint, Belly Slide speed lines
+  private readonly abilityLabel = document.createElement('span');
+  private abilityFraction = -1;
+  private abilityCooling = false;
+  private readonly abilityHintEl = document.createElement('div');
+  private abilityHintTimer = 0;
+  private readonly speedLines = document.createElement('div');
+  private speedLinesShown = -1;
   private maxHealth = 100;
   private shownHealth = Number.NaN;
   private packStacks = 0;
@@ -49,6 +57,30 @@ export class Hud {
     this.ability.id = 'ability';
     this.ability.hidden = true;
     this.root.append(this.ability);
+    // [abilityanim]
+    this.ability.append(this.abilityLabel);
+    this.abilityHintEl.id = 'ability-hint';
+    this.abilityHintEl.hidden = true;
+    this.speedLines.id = 'speed-lines';
+    this.root.append(this.abilityHintEl, this.speedLines);
+  }
+
+  /** [abilityanim] A short hint by the ability label, e.g. "Only in the air". */
+  abilityHint(text: string) {
+    this.abilityHintEl.textContent = text;
+    this.abilityHintEl.hidden = false;
+    this.flash(this.abilityHintEl, 'show');
+    clearTimeout(this.abilityHintTimer);
+    this.abilityHintTimer = window.setTimeout(() => (this.abilityHintEl.hidden = true), 1400);
+  }
+
+  /** [abilityanim] Belly Slide speed lines and snow at the screen edges, 0 (off) to 1. */
+  setSpeedLines(amount: number) {
+    const shown = Math.round(amount * 50) / 50;
+    if (shown === this.speedLinesShown) return;
+    this.speedLinesShown = shown;
+    this.speedLines.style.opacity = String(shown);
+    this.speedLines.classList.toggle('on', shown > 0);
   }
 
   /** The in-game HUD hides behind the start screen and locker. */
@@ -112,14 +144,22 @@ export class Hud {
   }
 
   /** "E · Belly Slide" when ready, seconds left on cooldown; also relabels the touch Ability button. Hidden without one. */
-  setAbility(name: string | null, cooldown: number) {
+  setAbility(name: string | null, cooldown: number, total = 0) {
     const seconds = Math.ceil(cooldown);
+    // [abilityanim] the bar under the label refills over the cooldown; a flash when it's ready again
+    const fraction = name && total > 0 ? Math.round(Math.min(1, cooldown / total) * 100) / 100 : 0;
+    if (fraction !== this.abilityFraction) {
+      this.abilityFraction = fraction;
+      this.ability.style.setProperty('--cd', String(fraction));
+    }
+    if (this.abilityCooling && cooldown <= 0 && name) this.flash(this.ability, 'ready');
+    this.abilityCooling = cooldown > 0;
     const key = name ? `${name}|${seconds}` : '';
     if (key === this.abilityShown) return;
     this.abilityShown = key;
     this.ability.hidden = !name;
     this.ability.classList.toggle('cooling', seconds > 0);
-    this.ability.textContent = name ? (seconds > 0 ? `${name} · ${seconds}s` : `E · ${name}`) : '';
+    this.abilityLabel.textContent = name ? (seconds > 0 ? `${name} · ${seconds}s` : `E · ${name}`) : ''; // [abilityanim] label span keeps the bar
     const button = document.querySelector<HTMLElement>('.touch-ability');
     if (button) {
       button.style.display = name ? '' : 'none';
