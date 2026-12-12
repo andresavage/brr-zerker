@@ -19,7 +19,9 @@
   display: none;
 }
 
-.account-panel button {
+/* #overlay prefix: outranks the generic "#overlay button" style */
+#overlay .account-panel button {
+  margin: 0;
   font: inherit;
   font-weight: 600;
   border: 0;
@@ -30,16 +32,16 @@
   cursor: pointer;
 }
 
-.account-panel button:hover {
+#overlay .account-panel button:hover {
   background: #e3f0fa;
 }
 
-.account-panel button:focus-visible {
+#overlay .account-panel button:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
 
-.account-panel .account-link {
+#overlay .account-panel .account-link {
   padding: 4px 10px;
   background: transparent;
   color: #fff;
@@ -47,7 +49,7 @@
   text-decoration: underline;
 }
 
-.account-panel .account-link:hover {
+#overlay .account-panel .account-link:hover {
   background: rgba(255, 255, 255, 0.15);
 }
 
@@ -65,10 +67,10 @@
   opacity: 0.6;
 }
 
-/* Coin counter in the in-game HUD */
+/* Coin counter in the in-game HUD: bottom-left, mirroring the hit counter (#hits) at bottom-right */
 .account-coins {
   position: absolute;
-  top: 12px;
+  bottom: 24px;
   left: 16px;
   font-size: 16px;
   font-weight: 600;

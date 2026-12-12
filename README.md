@@ -33,13 +33,23 @@ src/sim/                 Gameplay simulation (no rendering, no DOM)
   snowballs.ts           Snowballs in flight (ray-cast so they can't tunnel)
 src/content/maps/        Map data (Igloo Yard greybox)
 src/render/              Three.js views: arena, sky + snowfall, snowballs
+src/net/                 Peer-to-peer session, wire protocol, smoothed remote players
 src/input/               Keyboard + pointer-locked mouse -> input frames
-src/ui/                  HTML HUD
+src/ui/                  HTML HUD, player name/room/color
 src/account/             Optional login (Auth0) + coins: overlay panel, HUD counter, API client
 server/                  Accounts + coins API (Node, Hono, node:sqlite); own package.json and Dockerfile
 docs/SPEC.md             Game spec
 docs/AUTH.md             Accounts setup: Auth0, env vars, running and deploying the API
 ```
+
+## Multiplayer
+
+Peer-to-peer over WebRTC (Trystero), no game server. The URL hash is the room: share the page link and
+everyone who opens it joins the same match (use **Copy invite link** on the start screen).
+
+- Needs a secure context (https, or `localhost` while developing). Plain `http://` on a LAN IP won't connect.
+- Players behind strict NAT need a TURN relay: copy `.env.example` to `.env.local` and fill in `VITE_TURN_*`.
+- Two tabs on one machine work for testing (e.g. two Safari windows on `http://localhost:5173/#test`).
 
 ## Accounts
 
@@ -60,6 +70,7 @@ C crouch / slide · click to throw · Esc releases the mouse
 
 - Three.js
 - Rapier (WASM collision)
+- Trystero (WebRTC peer-to-peer)
 - TypeScript
 - Vite
 - Vitest

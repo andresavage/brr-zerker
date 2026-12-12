@@ -881,8 +881,8 @@
       <div class="panel layer">
         <div class="lname"><span class="dot" style="--c: var(--orange)"><svg class="ico-s"><use href="#i-mesh"/></svg></span>Netcode</div>
         <div>
-          <div class="chips"><span class="chip hl">WebRTC</span><span class="chip">Trystero</span><span class="chip">Self-hosted TURN</span></div>
-          <p>Peer-to-peer data channels. A TURN relay on my own server (lmartins18.com) for strict networks.</p>
+          <div class="chips"><span class="chip hl">WebRTC</span><span class="chip">Trystero</span><span class="chip">TURN fallback</span></div>
+          <p>Peer-to-peer data channels. An optional TURN relay, set by config, for strict networks.</p>
         </div>
       </div>
       <div class="panel layer">
@@ -908,7 +908,7 @@
       <li><b>~0:45.</b> Three.js renders; low-poly so it runs on phones.</li>
       <li>Movement is my own code (Quake-style accelerate, friction, air strafing). <b>Rapier only does collision</b>, via its kinematic character controller.</li>
       <li>Fixed 60 Hz simulation, rendering interpolated, so physics is identical at any frame rate.</li>
-      <li>Netcode: WebRTC through Trystero, plus my own TURN relay.</li>
+      <li>Netcode: WebRTC through Trystero, with an optional TURN relay.</li>
       <li>TypeScript + Vite; Vitest on the simulation code.</li>
     </ul>
   </aside>
@@ -954,7 +954,7 @@
         <g font-family="DIN Alternate, Bahnschrift, Arial Narrow, sans-serif" font-weight="700">
           <rect x="700" y="248" width="280" height="104" rx="18" fill="#10213a" stroke="#fccb05" stroke-width="4"/>
           <text x="840" y="292" font-size="34" text-anchor="middle" fill="#fccb05">TURN RELAY</text>
-          <text x="840" y="328" font-size="22" text-anchor="middle" fill="#b4cbe0" letter-spacing="1">lmartins18.com</text>
+          <text x="840" y="328" font-size="22" text-anchor="middle" fill="#b4cbe0" letter-spacing="1">optional</text>
         </g>
 
         <!-- strict NAT wall -->
@@ -1016,7 +1016,7 @@
       <li>Trystero handles finding peers and setting up WebRTC.</li>
       <li>Two channels: fast and lossy for positions, reliable for events like hits and freezes.</li>
       <li>Trust model for party games with friends: you own your movement, the thrower decides hits, one player hosts the score.</li>
-      <li>Some networks block direct connections, so those players go through <b>my own TURN relay</b> on lmartins18.com.</li>
+      <li>Some networks block direct connections. Those players can go through a <b>TURN relay</b>, plugged in by config (not deployed yet).</li>
     </ul>
   </aside>
 </section>

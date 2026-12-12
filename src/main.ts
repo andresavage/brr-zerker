@@ -4,7 +4,11 @@ import './style.css';
 import { account } from './account'; // [account] first: restores the #room hash after an Auth0 redirect
 import { iglooYard } from './content/maps/iglooYard';
 import { KeyboardMouse } from './input/keyboardMouse';
+import { decodeState, encodeState } from './net/protocol';
+import { RemotePlayer } from './net/remotePlayer';
+import { Session } from './net/session';
 import { buildArenaView } from './render/arenaView';
+import { PlayerView } from './render/playerView';
 import { createSky } from './render/sky';
 import { SnowballView } from './render/snowballView';
 import { Arena } from './sim/arena';
@@ -12,9 +16,12 @@ import { TICK } from './sim/constants';
 import { Player } from './sim/player';
 import { Snowballs } from './sim/snowballs';
 import { Hud } from './ui/hud';
+import { playerColor, playerName, roomFromUrl } from './ui/identity';
 
 const HORIZONTAL_FOV = 100;
 const MAX_FRAME_TIME = 0.25;
+/** Send movement every other tick (30 Hz). */
+const STATE_SEND_INTERVAL = 2;
 
 await RAPIER.init();
 
@@ -32,7 +39,8 @@ scene.add(buildArenaView(iglooYard));
 const snowballView = new SnowballView(scene);
 
 const arena = new Arena(iglooYard);
-const player = new Player(arena, iglooYard.spawns[0]);
+const spawn = iglooYard.spawns[Math.floor(Math.random() * iglooYard.spawns.length)];
+const player = new Player(arena, spawn);
 const snowballs = new Snowballs(arena);
 
 const hud = new Hud();
@@ -40,6 +48,75 @@ account.init(); // [account] coin counter + optional login (hidden without VITE_
 const input = new KeyboardMouse(renderer.domElement);
 input.yaw = player.yaw;
 input.onLockChange = (locked) => hud.setLocked(locked);
+
+// Multiplayer: everyone with the same link joins the same peer-to-peer room
+const name = playerName();
+const roomId = roomFromUrl();
+hud.showRoom(roomId, location.href);
+
+const remotes = new Map<string, { remote: RemotePlayer; view: PlayerView }>();
+const colliderOwners = new Map<number, string>();
+
+function remoteFor(peerId: string) {
+  let entry = remotes.get(peerId);
+  if (!entry) {
+    const remote = new RemotePlayer(peerId, 'Player', arena);
+    const view = new PlayerView(remote.name, playerColor(peerId));
+    scene.add(view.group);
+    colliderOwners.set(remote.collider.handle, peerId);
+    remotes.set(peerId, (entry = { remote, view }));
+  }
+  return entry;
+}
+
+const nameOf = (peerId: string) => (peerId === session.selfId ? 'you' : (remotes.get(peerId)?.remote.name ?? 'Someone'));
+
+const session = new Session(
+  roomId,
+  { name },
+  {
+    onPeerJoin(peerId) {
+      remoteFor(peerId);
+      hud.setPlayerCount(remotes.size + 1);
+    },
+    onPeerLeave(peerId) {
+      const entry = remotes.get(peerId);
+      if (!entry) return;
+      hud.feed(`${entry.remote.name} left`);
+      scene.remove(entry.view.group);
+      colliderOwners.delete(entry.remote.collider.handle);
+      entry.remote.dispose(arena);
+      for (const ball of snowballs.active) if (ball.owner === entry.remote.collider) ball.owner = null;
+      remotes.delete(peerId);
+      hud.setPlayerCount(remotes.size + 1);
+    },
+    onHello(peerId, hello) {
+      const { remote, view } = remoteFor(peerId);
+      remote.name = hello.name.slice(0, 20);
+      view.setName(remote.name);
+      hud.feed(`${remote.name} joined`);
+    },
+    onState(peerId, data) {
+      const state = decodeState(data);
+      if (state) remoteFor(peerId).remote.receive(state, performance.now());
+    },
+    onThrow(peerId, event) {
+      const owner = remotes.get(peerId)?.remote.collider ?? null;
+      snowballs.throw(new THREE.Vector3(...event.origin), new THREE.Vector3(...event.aim), owner, false);
+    },
+    onHit(peerId, event) {
+      if (event.target === session.selfId) {
+        hud.hurt();
+        hud.feed(`${nameOf(peerId)} splatted you!`);
+      } else {
+        hud.feed(`${nameOf(peerId)} splatted ${nameOf(event.target)}`);
+      }
+    },
+  },
+);
+
+// Lets automated browser tests inspect the multiplayer state; stripped from production builds
+if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session } });
 
 function fitToWindow() {
   camera.aspect = window.innerWidth / window.innerHeight;
@@ -55,6 +132,8 @@ window.addEventListener('resize', fitToWindow);
 const eye = player.eye(new THREE.Vector3());
 const previousEye = eye.clone();
 const aim = new THREE.Vector3();
+let hits = 0;
+let tickCount = 0;
 
 function aimDirection(yaw: number, pitch: number) {
   const cos = Math.cos(pitch);
@@ -72,15 +151,31 @@ renderer.setAnimationLoop((time) => {
   // Fixed-rate simulation, decoupled from the display's frame rate
   accumulator += frameTime;
   while (accumulator >= TICK) {
+    const now = performance.now();
+    for (const { remote } of remotes.values()) remote.sample(now);
+
     const frame = input.sample();
     previousEye.copy(eye);
     player.tick(frame, TICK);
     player.eye(eye);
-    if (frame.fire) snowballs.throw(eye, aimDirection(frame.yaw, frame.pitch), player.collider);
-    snowballs.tick(TICK);
-    // [account] TODO: when the multiplayer hit callback lands, award +1 coin per snowball hit on another player:
-    //   account.awardCoins(1, 'snowball-hit');
+    if (frame.fire) {
+      aimDirection(frame.yaw, frame.pitch);
+      snowballs.throw(eye, aim, player.collider, true);
+      session.sendThrow({ origin: [eye.x, eye.y, eye.z], aim: [aim.x, aim.y, aim.z] });
+    }
+    snowballs.tick(TICK, (ball, collider) => {
+      const target = colliderOwners.get(collider.handle);
+      if (!ball.mine || !target) return;
+      session.sendHit({ target });
+      hud.hitConfirmed(++hits);
+      hud.feed(`You splatted ${nameOf(target)}`);
+      account.awardCoins(1, 'snowball-hit'); // [account] +1 coin per hit on another player
+    });
     arena.step();
+
+    if (++tickCount % STATE_SEND_INTERVAL === 0) {
+      session.sendState(encodeState(now, player.position, player.velocity, player.yaw, player.pitch, player.crouching));
+    }
     accumulator -= TICK;
   }
 
@@ -88,6 +183,11 @@ renderer.setAnimationLoop((time) => {
   camera.position.lerpVectors(previousEye, eye, alpha);
   // Look uses the latest mouse input rather than the last tick, so aiming never lags
   camera.rotation.set(input.pitch, input.yaw, 0);
+  const now = performance.now();
+  for (const { remote, view } of remotes.values()) {
+    remote.sample(now);
+    view.update(remote);
+  }
   sky.update(frameTime);
   snowballView.sync(snowballs.active, alpha * TICK);
   hud.update(frameTime, Math.hypot(player.velocity.x, player.velocity.z));

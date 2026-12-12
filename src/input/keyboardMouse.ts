@@ -66,9 +66,13 @@ export class KeyboardMouse {
   }
 
   private lock() {
-    // Raw mouse input skips OS pointer acceleration where the browser supports it
-    const request = this.target.requestPointerLock({ unadjustedMovement: true }) as Promise<void> | undefined;
-    request?.catch(() => this.target.requestPointerLock());
+    // Raw mouse input skips OS pointer acceleration where the browser supports it; others reject or throw
+    try {
+      const request = this.target.requestPointerLock({ unadjustedMovement: true }) as Promise<void> | undefined;
+      request?.catch(() => this.target.requestPointerLock());
+    } catch {
+      this.target.requestPointerLock();
+    }
   }
 
   private onKeyDown(e: KeyboardEvent) {

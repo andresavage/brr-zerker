@@ -10,7 +10,10 @@ export interface Snowball {
   position: Vector3;
   velocity: Vector3;
   age: number;
-  owner: RAPIER.Collider;
+  /** The thrower's collider, which the ball ignores. Null if the thrower already left. */
+  owner: RAPIER.Collider | null;
+  /** Thrown by the local player. Only the thrower's own simulation decides hits. */
+  mine: boolean;
 }
 
 const direction = new Vector3();
@@ -25,16 +28,17 @@ export class Snowballs {
     this.arena = arena;
   }
 
-  throw(origin: Vector3, aim: Vector3, owner: RAPIER.Collider) {
+  throw(origin: Vector3, aim: Vector3, owner: RAPIER.Collider | null, mine: boolean) {
     this.active.push({
       position: origin.clone(),
       velocity: aim.clone().normalize().multiplyScalar(SPEED),
       age: 0,
       owner,
+      mine,
     });
   }
 
-  tick(dt: number) {
+  tick(dt: number, onHit?: (ball: Snowball, collider: RAPIER.Collider) => void) {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const ball = this.active[i];
       ball.velocity.y -= GRAVITY * dt;
@@ -43,7 +47,8 @@ export class Snowballs {
       direction.copy(ball.velocity).normalize();
       this.ray.origin = ball.position;
       this.ray.dir = direction;
-      const hit = this.arena.world.castRay(this.ray, distance, true, undefined, undefined, ball.owner);
+      const hit = this.arena.world.castRay(this.ray, distance, true, undefined, undefined, ball.owner ?? undefined);
+      if (hit) onHit?.(ball, hit.collider);
       if (hit || ball.age > MAX_AGE) {
         this.active.splice(i, 1);
         continue;

@@ -18,7 +18,7 @@
 - **Visuals:** Doesn't need to look amazing. **Performance in the browser comes first.**
 - **Controls:** On-screen buttons for touch devices (mobile/tablet), plus desktop
 - **Multiplayer:** Party-game style over the internet. **Players are trusted.** Peer-to-peer WebRTC via Trystero, no game server (see §15.1)
-- **Relay:** Self-hosted TURN relay on the lmartins18.com infrastructure for players who can't connect directly
+- **Relay:** Optional TURN relay for players who can't connect directly. Configured by env; none deployed yet (lmartins18.com has no TURN server; options in §15.1)
 - **Physics:** Own Quake-style movement code, with **Rapier** for collision
 - **Camera:** First-person
 - **Build order:** Physics/movement first, then multiplayer
@@ -310,7 +310,7 @@ Players are trusted, so the design favors simplicity and low latency over cheat 
   - One player is the **host**: score, pickups, timer, bots, match start/end. If the host leaves, the next player (lowest peer ID) takes over.
 - **Other players' movement:** rendered ~100 ms in the past and interpolated between updates, so it looks smooth.
 - **Joining:** the host creates a room; others join via a link or room code.
-- **NAT fallback:** a self-hosted **TURN relay** on the lmartins18.com infra for players who can't connect directly. Credentials come from `.env.local` (gitignored), never committed.
+- **NAT fallback:** an optional **TURN relay** for players who can't connect directly, set with `VITE_TURN_*` in `.env.local` (gitignored). None is deployed yet: lmartins18.com has no TURN server, and its Cloudflare Tunnel can't carry TURN traffic. Options: a hosted TURN service (e.g. Cloudflare TURN, which needs a tiny server-side credential endpoint) or coturn on the homelab with port forwarding and a DNS-only `turn.` record.
 
 ### 15.2 Accounts & coins (decided)
 
