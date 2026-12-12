@@ -14,9 +14,11 @@ import { createSky } from './render/sky';
 import { SnowballView } from './render/snowballView';
 import { Arena } from './sim/arena';
 import { COMBAT, Combat } from './sim/combat';
+import { parseCharacterKind } from './sim/characters';
 import { TICK } from './sim/constants';
 import { Player } from './sim/player';
 import { Snowballs } from './sim/snowballs';
+import { CharacterSelect } from './ui/characterSelect';
 import { Hud } from './ui/hud';
 import { playerColor, playerName, roomFromUrl } from './ui/identity';
 
@@ -56,6 +58,7 @@ input.onActiveChange = (active) => hud.setLocked(active);
 const name = playerName();
 const roomId = roomFromUrl();
 hud.showRoom(roomId, location.href);
+const characterSelect = new CharacterSelect(document.querySelector('#character-select')!);
 
 const remotes = new Map<string, { remote: RemotePlayer; view: PlayerView }>();
 const colliderOwners = new Map<number, string>();
@@ -76,12 +79,14 @@ function showScores() {
   }));
   hud.setScores(rows.sort((a, b) => b.score - a.score));
 }
+/** Peers whose first hello we've seen; later hellos are character changes. */
+const greeted = new Set<string>();
 
 function remoteFor(peerId: string) {
   let entry = remotes.get(peerId);
   if (!entry) {
     const remote = new RemotePlayer(peerId, 'Player', arena);
-    const view = new PlayerView(remote.name, playerColor(peerId));
+    const view = new PlayerView(remote.name, playerColor(peerId), 'snowman');
     scene.add(view.group);
     colliderOwners.set(remote.collider.handle, peerId);
     remotes.set(peerId, (entry = { remote, view }));
@@ -93,7 +98,7 @@ const nameOf = (peerId: string) => (peerId === session.selfId ? 'you' : (remotes
 
 const session = new Session(
   roomId,
-  { name },
+  { name, character: characterSelect.kind },
   {
     onPeerJoin(peerId) {
       remoteFor(peerId);
@@ -110,6 +115,7 @@ const session = new Session(
       remotes.delete(peerId);
       scores.delete(peerId);
       showScores();
+      greeted.delete(peerId);
       hud.setPlayerCount(remotes.size + 1);
     },
     onHello(peerId, hello) {
@@ -119,6 +125,9 @@ const session = new Session(
       hud.feed(`${remote.name} joined`);
       if (!scores.has(peerId)) scores.set(peerId, 0);
       showScores();
+      view.setCharacter(parseCharacterKind(hello.character));
+      if (!greeted.has(peerId)) hud.feed(`${remote.name} joined`);
+      greeted.add(peerId);
     },
     onState(peerId, data) {
       const state = decodeState(data);
@@ -152,6 +161,7 @@ const session = new Session(
 
 hud.setHealth(combat.health);
 showScores();
+characterSelect.onChange = (character) => session.sendHello({ name, character });
 
 // Lets automated browser tests inspect the multiplayer state; stripped from production builds
 if (import.meta.env.DEV) Object.assign(window, { brr: { remotes, player, session, combat } });

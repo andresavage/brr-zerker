@@ -43,9 +43,11 @@ export class Session {
   private readonly throwAction;
   private readonly hit;
   private readonly freeze;
+  private profile: Hello;
 
   constructor(roomId: string, hello: Hello, events: SessionEvents) {
     this.roomId = roomId;
+    this.profile = hello;
     this.room = joinRoom({ appId: APP_ID, ...turnConfig() }, roomId);
     this.hello = this.room.makeAction<Hello>('hello');
     this.state = this.room.makeAction<Float32Array>('state');
@@ -62,7 +64,7 @@ export class Session {
     this.room.onPeerJoin(({ peerId }) => {
       this.openFastChannel(peerId, events);
       events.onPeerJoin(peerId);
-      void this.hello.send(hello, { target: peerId });
+      void this.hello.send(this.profile, { target: peerId });
     });
     this.room.onPeerLeave(({ peerId }) => {
       this.fast.get(peerId)?.close();
@@ -83,6 +85,12 @@ export class Session {
       if (channel?.readyState === 'open') channel.send(packet);
       else void this.state.send(packet, { target: peerId });
     }
+  }
+
+  /** Updates our name/character and re-announces it to everyone (e.g. after picking a new character). */
+  sendHello(hello: Hello) {
+    this.profile = hello;
+    void this.hello.send(hello);
   }
 
   sendThrow(event: ThrowEvent) {

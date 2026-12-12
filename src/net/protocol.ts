@@ -1,4 +1,5 @@
 import type { Vector3 } from 'three';
+import type { CharacterKind } from '../sim/characters';
 
 /** A player's movement state, sent ~30 times a second over the fast channel. */
 export interface PlayerState {
@@ -15,6 +16,8 @@ export interface PlayerState {
 
 export interface Hello {
   name: string;
+  /** Untrusted on receipt: validate with parseCharacterKind (older clients don't send it). */
+  character: CharacterKind;
 }
 
 export interface ThrowEvent {
