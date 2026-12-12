@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { createWorld } from './world';
 import { Snowballs } from './snowballs';
-import { createStartScreen } from './ui/startScreen';
+import { createMenus } from './ui/menus';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -22,7 +22,7 @@ const snowballs = new Snowballs(scene);
 const hint = document.querySelector<HTMLElement>('#hint')!;
 hint.hidden = true;
 
-const menu = createStartScreen(document.body, {
+const menus = createMenus({
   onPlay() {
     camera.position.copy(PLAY_CAMERA);
     camera.lookAt(0, 1, 0);
@@ -30,18 +30,11 @@ const menu = createStartScreen(document.body, {
   },
 });
 
-window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !menu.visible) {
-    hint.hidden = true;
-    menu.show();
-  }
-});
-
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  if (menu.visible) return;
+  if (menus.open) return;
   pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   snowballs.throw(camera.position, raycaster.ray.direction);
@@ -66,7 +59,8 @@ renderer.setAnimationLoop((time) => {
   // Clamp so a backgrounded tab doesn't teleport everything on return
   const dt = Math.min(timer.getDelta(), 0.05);
 
-  if (menu.visible) {
+  if (menus.open) {
+    hint.hidden = true;
     orbitAngle += ORBIT_SPEED * dt;
     camera.position.set(Math.sin(orbitAngle) * ORBIT_RADIUS, 5, Math.cos(orbitAngle) * ORBIT_RADIUS);
     camera.lookAt(0, 1.5, 0);

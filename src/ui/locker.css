@@ -1,0 +1,254 @@
+.locker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.locker-top,
+.locker-main {
+  width: 100%;
+  max-width: 980px;
+  margin-inline: auto;
+}
+
+/* Auto margins centre the content vertically but still scroll when it overflows. */
+.locker-top {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.locker-heading {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 900;
+  color: var(--ui-snow);
+  text-shadow: 0 2px 0 var(--ui-ice-deep), 0 4px 10px rgba(15, 79, 128, 0.35);
+}
+
+.locker-main {
+  margin-bottom: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* ---- Stage: big portrait + stats ---- */
+
+.locker-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px 20px;
+}
+
+.locker-portrait {
+  width: 100%;
+  height: clamp(200px, 42vh, 360px);
+}
+
+.locker-portrait canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y; /* horizontal drag spins, vertical still scrolls */
+}
+
+.locker-portrait canvas:active {
+  cursor: grabbing;
+}
+
+.locker-info {
+  width: 100%;
+}
+
+.locker-name {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 900;
+}
+
+.locker-role {
+  margin: 0 0 10px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ui-ink-soft);
+}
+
+.locker-stats {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.locker-stats div {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: center;
+}
+
+.locker-stats dt {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ui-ink-soft);
+}
+
+.locker-stats dd {
+  display: grid;
+  grid-template-columns: 1fr 56px;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.locker-bar {
+  height: 8px;
+  background: #dbe8f2;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.locker-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--ui-ice), var(--ui-ice-deep));
+  border-radius: inherit;
+}
+
+.locker-ability {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ui-ink-soft);
+}
+
+.locker-ability b {
+  color: var(--ui-ink);
+}
+
+.locker-kind {
+  padding: 1px 7px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--ui-ice-dark);
+  background: #dcefff;
+  border-radius: 999px;
+}
+
+/* ---- Side: character picker, customize, ready ---- */
+
+.locker-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.locker-chars {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.locker-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 4px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ui-ink);
+  background: var(--ui-snow);
+  border: 2px solid var(--ui-line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.locker-tile span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.locker-tile img {
+  display: block;
+  width: 100%;
+  height: 56px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.locker-char img {
+  height: 64px;
+}
+
+.locker-tile:hover {
+  border-color: var(--ui-ice);
+}
+
+.locker-tile[aria-checked='true'],
+.locker-tile[aria-pressed='true'] {
+  background: #eaf6ff;
+  border-color: var(--ui-ice-deep);
+  box-shadow: inset 0 0 0 1px var(--ui-ice-deep);
+}
+
+.locker-custom {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.locker-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  background: rgba(18, 48, 74, 0.07);
+  border-radius: 12px;
+}
+
+.locker-tab {
+  flex: 1;
+  min-height: 36px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--ui-ink-soft);
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.locker-tab[aria-selected='true'] {
+  color: var(--ui-ink);
+  background: var(--ui-snow);
+  box-shadow: 0 1px 3px rgba(18, 48, 74, 0.15);
+}
+
+.locker-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
+  gap: 8px;
+}
+
+.locker-tile:focus-visible,
+.locker-tab:focus-visible {
+  outline: 3px solid var(--ui-ice-dark);
+  outline-offset: 2px;
+}

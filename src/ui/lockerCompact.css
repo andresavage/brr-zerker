@@ -1,0 +1,118 @@
+/* Phone layouts for the locker: portrait stacks, landscape compacts. */
+
+/* ---- Narrow screens (portrait phones): stack, keep Ready in reach ---- */
+
+@media (max-width: 720px) and (orientation: portrait) {
+  .locker-main {
+    grid-template-columns: 1fr;
+  }
+
+  .locker-stage {
+    flex-direction: row;
+    padding: 12px;
+  }
+
+  .locker-portrait {
+    flex: none;
+    width: 42%;
+    height: 180px;
+  }
+
+  .locker-ready {
+    position: sticky;
+    bottom: 0;
+  }
+}
+
+/* ---- Landscape phones: very little height, so compact everything ---- */
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .locker {
+    gap: 8px;
+  }
+
+  .locker-heading {
+    font-size: 18px;
+  }
+
+  .locker-main {
+    gap: 10px;
+  }
+
+  .locker-stage {
+    flex-direction: row;
+    align-items: center;
+    padding: 10px 12px;
+  }
+
+  .locker-portrait {
+    flex: none;
+    width: 45%;
+    height: min(52vh, 200px);
+  }
+
+  .locker-name {
+    font-size: 20px;
+  }
+
+  .locker-role {
+    margin-bottom: 6px;
+    font-size: 12px;
+  }
+
+  .locker-stats {
+    gap: 3px;
+    margin-bottom: 6px;
+  }
+
+  .locker-ability {
+    font-size: 12px;
+  }
+
+  .locker-side {
+    gap: 8px;
+  }
+
+  /* All six characters in one row */
+  .locker-chars {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+
+  .locker-char img {
+    height: 40px;
+  }
+
+  .locker-char span {
+    font-size: 10px;
+  }
+
+  .locker-tile img {
+    height: 40px;
+  }
+
+  .locker-tile {
+    font-size: 11px;
+    padding: 4px 2px;
+  }
+
+  .locker-custom {
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .locker-tab {
+    min-height: 30px;
+    font-size: 13px;
+  }
+
+  .locker-options {
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 6px;
+  }
+
+  .locker .ui-btn-primary {
+    min-height: 48px;
+    font-size: 20px;
+  }
+}
