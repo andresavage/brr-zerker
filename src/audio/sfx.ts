@@ -27,6 +27,10 @@ const MIN_GAIN = 0.02;
 const DEFAULT_VOLUME = 0.7;
 /** Hits closer together than this (s) count as a streak, and each one sounds a little higher. */
 const STREAK_WINDOW = 1.5;
+/** [streaks] Announcer: a deep, slow, dramatic voice, preferring these (macOS/iOS, Chrome, Windows) when present. */
+const ANNOUNCER_VOICES = ['Daniel', 'Arthur', 'Aaron', 'Google UK English Male', 'Microsoft Guy', 'Microsoft Ryan', 'Microsoft David', 'Alex', 'Fred'];
+const ANNOUNCER_RATE = 0.85;
+const ANNOUNCER_PITCH = 0.6;
 
 type Ctx = AudioContext;
 
@@ -58,6 +62,10 @@ export class Sfx {
   private lastPad = -Infinity;
   private lastHit = -Infinity;
   private streak = 0;
+  /** [streaks] The announcer voice, picked once the browser has loaded its voices (undefined: not picked yet). */
+  private announcerVoice: SpeechSynthesisVoice | null | undefined;
+  private speechTimer: ReturnType<typeof setTimeout> | undefined;
+  private speechPrimed = false;
 
   constructor() {
     if (typeof document === 'undefined') return;
@@ -76,6 +84,7 @@ export class Sfx {
     this._muted = value;
     writeSetting(storage, MUTED_KEY, value ? '1' : '0');
     this.applyVolume();
+    if (value) this.cancelAnnounce(); // [streaks]
   }
 
   /** Master volume, 0..1. */
@@ -111,6 +120,7 @@ export class Sfx {
         silence.start();
       }
       this.resume();
+      this.primeSpeech(); // [streaks]
     } catch {
       // No audio on this browser; the game plays silently
       this.ctx = null;
@@ -267,6 +277,113 @@ export class Sfx {
     this.tone(v, 'sine', 1568, 1568, t + 0.1, 0.22, 0.6);
   }
 
+  // ---- [streaks] Freeze-streak splashes ----
+
+  /**
+   * Stinger for a streak splash: a whoosh into an ice crack, then a shimmering arpeggio. Level 0 (a plain
+   * freeze) is short and bright; each level up is higher, longer and more layered, up to 5 (Brr-zerk).
+   */
+  stinger(level: number) {
+    const L = Math.max(0, Math.min(5, Math.round(level)));
+    const v = this.voice(undefined, 0.42 + L * 0.03, true);
+    if (!v) return;
+    const t = this.now();
+    const hit = t + 0.09; // the crack lands with the splash's slam
+    // Whoosh rising into the impact
+    this.noiseBurst(v, 'bandpass', 500, 2600 + L * 700, 1.4, t, 0.1 + 0.02 * L, 0.35 + 0.05 * L, 0.06);
+    // Crack: a sharp bright snap over a low thump
+    this.noiseBurst(v, 'highpass', 3200, 1800, 0.9, hit, 0.07 + 0.01 * L, 0.9);
+    this.noiseBurst(v, 'bandpass', 5200, 2400, 3, hit + 0.012, 0.05, 0.5);
+    this.tone(v, 'sine', 170, 45, hit, 0.22 + 0.05 * L, 0.75);
+    // Shimmer: an icy arpeggio, two semitones higher per level, with more notes
+    const root = 1046.5 * Math.pow(2, (2 * L) / 12);
+    const steps = [0, 4, 7, 12, 16, 19, 24, 28];
+    const count = 3 + L;
+    for (let i = 0; i < count; i++) {
+      const f = root * Math.pow(2, steps[i % steps.length] / 12);
+      const at = hit + 0.03 + i * (0.05 - L * 0.004);
+      this.tone(v, 'triangle', f, f, at, 0.28 + 0.06 * L, 0.26);
+      this.tone(v, 'sine', f * 2.01, f * 2.01, at + 0.01, 0.2 + 0.05 * L, 0.08);
+    }
+    this.noiseBurst(v, 'highpass', 7000, 10000, 0.5, hit, 0.4 + 0.15 * L, 0.16 + 0.02 * L, 0.04);
+    if (L >= 2) {
+      // Frosty pad under it: detuned, filtered saws on root, fifth and octave
+      const pad = root / 4;
+      for (const [f, d] of [[pad, 1], [pad * 1.5, 1.004], [pad * 2, 0.996]] as const) {
+        this.tone(v, 'sawtooth', f * d, f * d, hit, 0.45 + 0.18 * L, 0.06 + 0.01 * L, 0.05, 1400 + 300 * L);
+      }
+    }
+    if (L >= 3) this.tone(v, 'sine', 90, 32, hit, 0.5 + 0.1 * L, 0.7); // boom
+    if (L >= 4) {
+      // The ice fractures again
+      this.noiseBurst(v, 'highpass', 2600, 1500, 0.9, hit + 0.22, 0.08, 0.7);
+      this.tone(v, 'triangle', root * 2, root * 2.5, hit + 0.24, 0.5, 0.12);
+    }
+    if (L >= 5) this.tone(v, 'square', 220, 110, hit + 0.05, 0.9, 0.08, 0.02, 900); // the "zerk" growl
+  }
+
+  /** The announcer says a phrase, replacing whatever it was saying. Silent when muted, locked or unsupported. */
+  announce(phrase: string, delaySeconds = 0.12) {
+    this.cancelAnnounce();
+    const speech = speechApi();
+    if (!speech || !this.ctx || this._muted || this._volume <= 0) return;
+    this.speechTimer = setTimeout(() => {
+      this.speechTimer = undefined;
+      try {
+        const utterance = new SpeechSynthesisUtterance(phrase);
+        const voice = this.pickAnnouncerVoice(speech);
+        if (voice) utterance.voice = voice;
+        utterance.lang = voice?.lang ?? 'en-US';
+        utterance.rate = ANNOUNCER_RATE;
+        utterance.pitch = ANNOUNCER_PITCH;
+        utterance.volume = Math.min(1, this._volume * 1.2);
+        speech.speak(utterance);
+      } catch {
+        // No voice on this browser; the stinger still played
+      }
+    }, delaySeconds * 1000);
+  }
+
+  /** Stop the announcer (a newer splash took over, or mute). */
+  cancelAnnounce() {
+    clearTimeout(this.speechTimer);
+    this.speechTimer = undefined;
+    try {
+      const speech = speechApi();
+      if (speech?.speaking || speech?.pending) speech.cancel();
+    } catch {
+      // ignore
+    }
+  }
+
+  private pickAnnouncerVoice(speech: SpeechSynthesis): SpeechSynthesisVoice | null {
+    if (this.announcerVoice !== undefined) return this.announcerVoice;
+    const voices = speech.getVoices().filter((v) => /^en/i.test(v.lang));
+    // Voices load asynchronously; until they do, use the default and look again next time
+    if (!voices.length) return null;
+    let pick: SpeechSynthesisVoice | undefined;
+    for (const name of ANNOUNCER_VOICES) if ((pick = voices.find((v) => v.name.includes(name)))) break;
+    pick ??= voices.find((v) => /\bmale\b/i.test(v.name)) ?? voices.find((v) => v.default) ?? voices[0];
+    this.announcerVoice = pick;
+    return pick;
+  }
+
+  /** iOS only lets speech start after it has spoken inside a gesture: say nothing, silently, from unlock(). */
+  private primeSpeech() {
+    if (this.speechPrimed) return;
+    this.speechPrimed = true;
+    try {
+      const speech = speechApi();
+      if (!speech) return;
+      speech.addEventListener?.('voiceschanged', () => (this.announcerVoice = undefined));
+      const silent = new SpeechSynthesisUtterance(' ');
+      silent.volume = 0;
+      speech.speak(silent);
+    } catch {
+      // ignore
+    }
+  }
+
   // ---- Plumbing ----
 
   private now() {
@@ -405,6 +522,16 @@ function makeNoise(ctx: Ctx): AudioBuffer {
   const data = buffer.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   return buffer;
+}
+
+function speechApi(): SpeechSynthesis | null {
+  try {
+    return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
+      ? window.speechSynthesis
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 function clampVolume(value: number) {

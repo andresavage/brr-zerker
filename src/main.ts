@@ -30,6 +30,8 @@ import { loadName, saveName } from './ui/playerName';
 import { Footsteps } from './audio/footsteps'; // [fx]
 import { sfx } from './audio/sfx'; // [fx]
 import { SplatView } from './render/splatView'; // [fx]
+import { ME, Streaks } from './sim/streaks'; // [streaks]
+import { SplashView } from './ui/splash'; // [streaks]
 
 const HORIZONTAL_FOV = 100;
 const MAX_FRAME_TIME = 0.25;
@@ -135,6 +137,20 @@ function splatFx(collider: RAPIER.Collider, point: THREE.Vector3, normal: THREE.
 
 const nameOf = (peerId: string) => (peerId === session?.selfId ? 'you' : (remotes.get(peerId)?.remote.name ?? 'Someone'));
 
+// [streaks] Multi-freezes, sprees and First Frost: splashes with a stinger and the announcer
+const streaks = new Streaks();
+const splash = new SplashView(document.querySelector<HTMLElement>('#hud')!);
+splash.onShow = (s) => {
+  sfx.stinger(s.level);
+  if (s.say) sfx.announce(s.say);
+};
+splash.onCut = () => sfx.cancelAnnounce();
+/** [streaks] A freeze anywhere in the match (by / victim: a peer id, or ME). */
+function streakFreeze(by: string, victim: string) {
+  const nameFor = (id: string) => (id === ME ? name : (remotes.get(id)?.remote.name ?? 'Someone'));
+  splash.show(streaks.freeze({ by, victim, byName: nameFor(by), victimName: nameFor(victim), now: performance.now() / 1000 }));
+}
+
 if (!window.isSecureContext) {
   hud.feed('Multiplayer needs https: open the https:// address (or localhost) to play with others');
 }
@@ -198,6 +214,7 @@ function openSession(room: string) {
       if (result === 'frozen') {
         session?.sendFreeze({ by: peerId });
         addFreeze(peerId);
+        streakFreeze(peerId, ME); // [streaks] our spree and multi-freeze end
         hud.feed(`${nameOf(peerId)} froze you!`);
         hud.showFrozen(nameOf(peerId));
         sfx.frozen(); // [fx]
@@ -205,6 +222,7 @@ function openSession(room: string) {
     },
     onFreeze(peerId, event) {
       addFreeze(event.by);
+      streakFreeze(event.by === session?.selfId ? ME : event.by, peerId); // [streaks]
       const by = event.by === session?.selfId ? 'You' : nameOf(event.by);
       hud.feed(`${by} froze ${nameOf(peerId)}`);
       sfx.otherFrozen(remotes.get(peerId)?.remote.position); // [fx]
@@ -222,6 +240,8 @@ function leaveMatch() {
   for (let i = snowballs.active.length - 1; i >= 0; i--) if (!snowballs.active[i].mine) snowballs.active.splice(i, 1);
   scores.clear();
   scores.set('me', 0);
+  streaks.reset(); // [streaks]
+  splash.clear(); // [streaks]
   showScores();
   hud.setPlayerCount(1);
 }
@@ -364,6 +384,9 @@ if (import.meta.env.DEV) {
       player,
       combat,
       input,
+      streaks, // [streaks]
+      splash, // [streaks]
+      streakFreeze, // [streaks]
       get session() {
         return session;
       },
