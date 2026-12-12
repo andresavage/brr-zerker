@@ -63,11 +63,12 @@ more well-known room, the **lobby** (`lobby-v1`), used only to advertise matches
 - **Listening.** Players in the menus join the lobby and keep a list of matches. A listing that isn't repeated for
   **6 s** disappears (its host left).
 - **Host re-election.** When the host leaves, the next lowest peer id becomes host and starts advertising. The
-  **standby** (second lowest) stays connected to the lobby, so the handover is instant. If the host vanishes
+  **standby** (second lowest) and the **reserve** (third) stay connected to the lobby, so the handover is instant,
+  even when two hosts leave in a row. If the host vanishes
   without saying goodbye (crash, lost Wi-Fi), the standby starts advertising as soon as the host has been quiet
   for 3.5 s, before WebRTC even notices the host is gone. So the listing never lapses.
-- **Keeping the lobby small.** The lobby is a mesh too, so not everyone stays in it. In a match, only the host and
-  the standby stay. Everyone else leaves 5 s after closing the menus, and rejoins when they open them again.
+- **Keeping the lobby small.** The lobby is a mesh too, so not everyone stays in it. In a match, only the host,
+  standby and reserve stay (at most 3 per match). Everyone else leaves 5 s after closing the menus, and rejoins when they open them again.
 - **Quick match** (the start screen's main button) goes Locker → Ready and then joins the open match with the
   **most players** that isn't full. Ties go to the lower room id, so simultaneous searchers pick the same match.
   If nothing shows up within ~4 s of listening, it starts a new match. Two players who press Quick match at the

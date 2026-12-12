@@ -6,8 +6,8 @@ import { APP_ID, turnConfig } from './session';
  *
  * Each match is advertised by exactly one of its members, its host (the lowest peer id in the match). The host
  * repeats its listing every couple of seconds; listeners drop a listing once it stops being repeated. Players in the
- * menus join the lobby to listen; in a match only the host and its standby (the next in line) stay in it, so a
- * host leaving hands over without a gap and the lobby mesh stays small.
+ * menus join the lobby to listen; in a match only the host and the next two in line (standby, reserve) stay in it,
+ * so a host leaving hands over to a player already connected to the lobby, and the lobby mesh stays small.
  */
 export const LOBBY_ROOM = 'lobby-v1';
 export const MAX_PLAYERS = 8;
@@ -79,14 +79,17 @@ export function shouldMerge(mine: Listing, other: Listing): boolean {
   return other.players > mine.players || (other.players === mine.players && other.room < mine.room);
 }
 
-export type LobbyRole = 'host' | 'standby' | 'none';
+export type LobbyRole = 'host' | 'standby' | 'reserve' | 'none';
 
-/** The host is the lowest peer id in the match; the standby is next in line and keeps a lobby connection warm. */
+/**
+ * The host is the lowest peer id in the match. The standby (next in line) and the reserve (after that) keep a
+ * lobby connection warm, so even two hosts leaving in a row hand over to someone already in the lobby.
+ */
 export function lobbyRole(selfId: string, peerIds: readonly string[]): LobbyRole {
   if (!selfId) return 'none';
   const order = [selfId, ...peerIds].sort();
   const rank = order.indexOf(selfId);
-  return rank === 0 ? 'host' : rank === 1 ? 'standby' : 'none';
+  return (['host', 'standby', 'reserve'] as const)[rank] ?? 'none';
 }
 
 type Room = ReturnType<typeof joinRoom>;

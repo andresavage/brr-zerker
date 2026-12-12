@@ -47,10 +47,11 @@ describe('shouldMerge', () => {
 });
 
 describe('lobbyRole (host election)', () => {
-  it('makes the lowest peer id the host and the next one the standby', () => {
-    expect(lobbyRole('b', ['c', 'd'])).toBe('host');
-    expect(lobbyRole('c', ['b', 'd'])).toBe('standby');
-    expect(lobbyRole('d', ['b', 'c'])).toBe('none');
+  it('makes the lowest peer id the host, then the standby and reserve', () => {
+    expect(lobbyRole('b', ['c', 'd', 'e'])).toBe('host');
+    expect(lobbyRole('c', ['b', 'd', 'e'])).toBe('standby');
+    expect(lobbyRole('d', ['b', 'c', 'e'])).toBe('reserve');
+    expect(lobbyRole('e', ['b', 'c', 'd'])).toBe('none');
     expect(lobbyRole('solo', [])).toBe('host');
   });
 
