@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { packScale } from '../sim/snowpack';
 import { buildCharacter, disposeCharacter, type Look } from './characters';
+import { packScale } from '../sim/snowpack'; // [abilities]
 
 /** What the view needs from a player each frame; `RemotePlayer` provides it. */
 export interface PlayerPose {
@@ -10,7 +10,7 @@ export interface PlayerPose {
   readonly crouching: boolean;
   /** Frozen players are hidden until they respawn. */
   readonly frozen: boolean;
-  /** Snowman Snowpack stacks: the model grows with each one. */
+  /** [abilities] Snowman Snowpack stacks: the whole player grows with each one. */
   readonly stacks?: number;
 }
 
@@ -19,8 +19,6 @@ const FULL_WALK_SPEED = 6;
 /** Position jumps bigger than this in one frame are respawns or teleports, not movement. */
 const TELEPORT_DISTANCE = 3;
 const CROUCH_SCALE = 0.65;
-/** How quickly the Snowpack growth eases in and out. */
-const PACK_RATE = 8;
 const LABEL_GAP = 0.45;
 /** One walk cycle per this many meters, with a hop per footfall. */
 const GAIT = { stride: 1.1, bounce: 0.07, roll: 0.06, lean: 0.1 };
@@ -44,9 +42,9 @@ export class PlayerView {
   private speed = 0;
   private phase = 0;
   private crouch = 1;
-  private pack = 1;
   /** Offsets the idle bob so players standing together don't breathe in sync. */
   private readonly idleOffset = Math.random() * 10;
+  private growth = 1; // [abilities]
 
   constructor(name: string, look: Look) {
     this.look = look;
@@ -112,9 +110,8 @@ export class PlayerView {
     const idle = Math.sin((now + this.idleOffset) * 2.2) * (1 - walk);
 
     this.crouch = THREE.MathUtils.damp(this.crouch, pose.crouching ? CROUCH_SCALE : 1, 18, dt || 1);
-    this.pack = THREE.MathUtils.damp(this.pack, packScale(pose.stacks ?? 0), PACK_RATE, dt || 1);
-    this.body.scale.set(this.pack, this.crouch * this.pack, this.pack);
-    this.label.position.y = this.height * this.crouch * this.pack + LABEL_GAP;
+    this.body.scale.y = this.crouch;
+    this.label.position.y = this.height * this.crouch + LABEL_GAP;
 
     const model = this.model;
     // Two hops per cycle, one per footfall
@@ -122,12 +119,16 @@ export class PlayerView {
     model.rotation.z = Math.sin(this.phase) * GAIT.roll * walk;
     model.rotation.x = -GAIT.lean * walk;
     model.scale.set(1 - idle * 0.012, 1 + idle * 0.02, 1 - idle * 0.012);
+
+    // [abilities] Snowpack growth, eased; scales about the feet, name tag included
+    this.growth = THREE.MathUtils.damp(this.growth, packScale(pose.stacks ?? 0), 8, dt || 1);
+    this.group.scale.setScalar(this.growth);
   }
 
   private buildModel() {
     this.model = buildCharacter(this.look);
     this.body.add(this.model);
     this.height = new THREE.Box3().setFromObject(this.model).max.y || 1.8;
-    this.label.position.y = this.height * this.crouch * this.pack + LABEL_GAP;
+    this.label.position.y = this.height * this.crouch + LABEL_GAP;
   }
 }
